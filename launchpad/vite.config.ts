@@ -17,9 +17,7 @@ export default defineConfig({
   },
   vite: {
     resolve: {
-      alias: [
-        { find: "punycode/", replacement: "punycode" },
-      ],
+      alias: [{ find: "punycode/", replacement: "punycode" }],
     },
   },
 });

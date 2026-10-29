@@ -32,7 +32,9 @@ class MailerService {
         const pass = process.env["SMTP_PASS"];
 
         if (host && user && pass) {
-          console.log(`[VESPER Mailer] Initializing production SMTP transporter (${host}:${port})...`);
+          console.log(
+            `[VESPER Mailer] Initializing production SMTP transporter (${host}:${port})...`,
+          );
           return nodemailer.createTransport({
             host,
             port,
@@ -76,7 +78,15 @@ class MailerService {
         };
       }
 
-      // Simulated local transport
+      if (!transporter) {
+        if (process.env.NODE_ENV === "production") {
+          throw new Error(
+            "FATAL: SMTP or Resend credentials not configured in production environment. Email delivery failed.",
+          );
+        }
+      }
+
+      // Simulated local transport (development/test adapter only)
       const simulatedId = `sim-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       console.log(`\n================== [VESPER MAIL DISPATCHED] ==================`);
       console.log(`To:      ${options.to}`);

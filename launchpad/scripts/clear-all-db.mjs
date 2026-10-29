@@ -103,7 +103,7 @@ async function main() {
             licenseKey: "VESPER-ADMN-2026-ROOT",
             licenseActive: true,
           },
-        }
+        },
       );
       console.log(`[USERS] Root admin verified and updated: ${adminEmail}`);
     }

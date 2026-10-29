@@ -43,14 +43,14 @@ const PLANS: PricingPlan[] = [
     name: "VESPER Pro",
     badge: "Stripe Instant",
     popular: true,
-    priceMonthly: "$19",
-    priceAnnual: "$15",
+    priceMonthly: "$29",
+    priceAnnual: "$24",
     billingPeriod: "per month, billed annually",
     description:
       "Unlimited ambient dictation, high-speed Neural LPU pipeline, and priority cloud acceleration.",
     features: [
-      "Unlimited daily dictation (no 30m cap)",
-      "Sub-180ms ultra-low latency Neural LPU pipeline",
+      "Unlimited local on-device dictation (0 cloud cost)",
+      "20 hours/mo pooled Cloud Voice (Groq Whisper Turbo)",
       "Instant Stripe Checkout & automated licensing",
       "In-place Selection Transformer (Edit Mode)",
       "Multi-utterance context chaining & memory",
@@ -64,8 +64,8 @@ const PLANS: PricingPlan[] = [
     id: "team",
     name: "Team & Enterprise",
     badge: "Enterprise Ready",
-    priceMonthly: "$79",
-    priceAnnual: "$65",
+    priceMonthly: "$199",
+    priceAnnual: "$165",
     billingPeriod: "per user / month",
     description:
       "Dedicated infrastructure, custom fine-tuned Whisper models, and zero-retention privacy for engineering teams.",
@@ -100,8 +100,8 @@ export function Pricing({ onOpenEnterpriseModal }: PricingProps = {}) {
           Free on-device compute. High-leverage Pro cloud.
         </h2>
         <p className="mt-3 text-sm text-titanium-silver max-w-2xl mx-auto">
-          VESPER never holds your local PC hostage. Use unlimited on-device Whisper for zero dollars,
-          or unlock sub-180ms neural cloud speed and VESPER Context Protocol MCP memory.
+          VESPER never holds your local PC hostage. Use unlimited on-device Whisper for zero
+          dollars, or unlock sub-180ms neural cloud speed and VESPER Context Protocol MCP memory.
         </p>
 
         {/* Billing Switcher */}

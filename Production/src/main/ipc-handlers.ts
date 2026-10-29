@@ -1,3 +1,5 @@
+import { GitProjectInspector } from './git-project-inspector'
+import { WindowsUIAutomationService } from './windows-uia-service'
 import { ipcMain, BrowserWindow, app, desktopCapturer, shell } from 'electron'
 import { getActiveWindowContext } from './context-detector'
 import { executeAction } from './action-executor'
@@ -20,6 +22,7 @@ export interface AppSettings {
   whisperModel?: 'whisper-large-v3' | 'whisper-large-v3-turbo'
   whisperLanguage?: string
   dictationMode?: 'direct' | 'smart_assistant'
+  dictationStyle?: 'literal' | 'professional'
   aiPolishing?: boolean
   englishLettersOnly?: boolean
   autoPaste: boolean
@@ -57,6 +60,7 @@ function loadPersistedSettings(): AppSettings {
     whisperModel: 'whisper-large-v3-turbo',
     whisperLanguage: 'auto',
     dictationMode: 'direct',
+    dictationStyle: 'professional',
     aiPolishing: true,
     englishLettersOnly: true,
     ollamaModel: 'llama3.2',
@@ -809,5 +813,43 @@ export function registerIpcHandlers(mainWindow: BrowserWindow): void {
     } catch (err: any) {
       return { valid: false, error: err?.message || 'Network connection failed' }
     }
+  })
+
+  // 13. Inspect Git Repository Status for Git & Terminal Workflows
+
+  // Windows UI Automation accessibility element querying
+  ipcMain.handle('vesper:get-window-controls', async (_, limit?: number) => {
+    return await WindowsUIAutomationService.getForegroundWindowControls(limit)
+  })
+
+  ipcMain.handle('vesper:find-ui-element', async (_, query: string) => {
+    return await WindowsUIAutomationService.findControl(query)
+  })
+
+  ipcMain.handle('vesper:invoke-ui-element', async (_, query: string) => {
+    return await WindowsUIAutomationService.invokeControl(query)
+  })
+
+  ipcMain.handle('vesper:inspect-git-project', async (_, targetDir?: string) => {
+    return await GitProjectInspector.inspect(targetDir)
+  })
+
+  // 14. Switch to / focus application window by name or title
+  ipcMain.handle('vesper:switch-window', async (_, targetName: string) => {
+    if (!targetName) return { success: false, message: 'No target application specified' }
+    if (process.platform === 'win32') {
+      try {
+        const { exec } = require('child_process')
+        const psCmd = `powershell -NoProfile -Command "$t = '${targetName.replace(/'/g, "''")}'; $proc = Get-Process | Where-Object { $_.MainWindowTitle -match $t -or $_.ProcessName -match $t } | Select-Object -First 1; if ($proc) { (New-Object -ComObject WScript.Shell).AppActivate($proc.Id); 'ok' } else { 'not_found' }"`
+        const { promisify } = require('util')
+        const execAsync = promisify(exec)
+        const { stdout } = await execAsync(psCmd, { timeout: 3000 })
+        const found = stdout.trim().includes('ok')
+        return { success: found, message: found ? `Switched to ${targetName}` : `Could not find running window for ${targetName}` }
+      } catch (err: any) {
+        return { success: false, message: err?.message || 'Failed to switch window' }
+      }
+    }
+    return { success: false, message: 'Window switching currently supported on Windows' }
   })
 }

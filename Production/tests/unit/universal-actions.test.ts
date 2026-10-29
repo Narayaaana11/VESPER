@@ -64,4 +64,45 @@ describe('Universal Action System (Phase 3)', () => {
     expect(undoResult.success).toBe(true)
     expect(fs.readFileSync(testFile, 'utf-8')).toBe('Initial Hello World')
   })
-})
+  it('blocks destructive commands via security safeguards', async () => {
+    const dangerousCommands = [
+      'rm -rf /',
+      'rmdir /s /q C:\\',
+      'DROP DATABASE production;',
+      'git push --force origin main'
+    ]
+
+    for (const cmd of dangerousCommands) {
+      const res = await UniversalActionSystem.execute({
+        actionId: 'act_danger',
+        actionType: 'runCommand',
+        target: cmd,
+        parameters: { command: cmd },
+        riskLevel: 'high',
+        description: 'Dangerous command test'
+      })
+
+      expect(res.success).toBe(false)
+      expect(res.message).toContain('Security safeguard: Destructive command rejected')
+    }
+  })
+
+  it('prevents git staging when unignored sensitive credentials files exist in directory', async () => {
+    const envFile = path.join(testDir, '.env')
+    fs.writeFileSync(envFile, 'API_SECRET_KEY=super_secret_token_123', 'utf8')
+
+    const res = await UniversalActionSystem.execute({
+      actionId: 'act_git',
+      actionType: 'runCommand',
+      target: 'git add .',
+      parameters: { command: 'git add .', cwd: testDir },
+      riskLevel: 'medium',
+      description: 'Staging command'
+    })
+
+    expect(res.success).toBe(false)
+    expect(res.message).toContain('Security safeguard: Staging aborted. Sensitive credential files (.env) detected')
+
+    fs.unlinkSync(envFile)
+  })
+});

@@ -737,9 +737,7 @@ export function Simulator() {
                 phase === "recording" ? "scale-110" : "group-hover:scale-105"
               }`}
             >
-              <Mic
-                className={`h-4 w-4 ${phase === "recording" ? "text-white" : "text-primary"}`}
-              />
+              <Mic className={`h-4 w-4 ${phase === "recording" ? "text-white" : "text-primary"}`} />
             </div>
             <span>
               {phase === "recording" ? "Release Key to Inject Text" : "Press & Hold to Dictate"}

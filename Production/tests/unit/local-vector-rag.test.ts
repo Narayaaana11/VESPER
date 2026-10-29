@@ -138,4 +138,43 @@ describe('Local Vector Search & Temporal Context RAG Engine', () => {
       expect(results[0].document.id).toBe('task_ui')
     })
   })
-})
+  describe('Persistence across Restarts (saveToStorage & loadFromStorage)', () => {
+    it('persists indexed documents to storage and hydrates them on reload', async () => {
+      const storageMock = new Map<string, string>()
+      const fakeLocalStorage = {
+        getItem: (k: string) => storageMock.get(k) || null,
+        setItem: (k: string, v: string) => storageMock.set(k, v),
+        removeItem: (k: string) => storageMock.delete(k),
+        clear: () => storageMock.clear()
+      }
+      const originalWindow = (globalThis as any).window
+      ;(globalThis as any).window = { localStorage: fakeLocalStorage }
+
+      try {
+        await rag.indexDocument({
+          id: 'persisted_doc_1',
+          text: 'Vesper assistant configuration settings and guidelines',
+          category: 'config'
+        })
+        expect(rag.size()).toBe(1)
+
+        rag.saveToStorage()
+        expect(storageMock.has('vesper_vector_rag_documents')).toBe(true)
+
+        // Create a new RAG instance simulating application restart
+        const reloadedRag = new LocalVectorRAG()
+        expect(reloadedRag.size()).toBe(0)
+
+        const loadedCount = reloadedRag.loadFromStorage()
+        expect(loadedCount).toBe(1)
+        expect(reloadedRag.size()).toBe(1)
+
+        const results = reloadedRag.keywordSearch('Vesper assistant')
+        expect(results.length).toBe(1)
+        expect(results[0].document.id).toBe('persisted_doc_1')
+      } finally {
+        ;(globalThis as any).window = originalWindow
+      }
+    })
+  })
+});

@@ -72,11 +72,21 @@ declare global {
       executeUniversalAction?: (action: any) => Promise<any>
       undoLastAction?: () => Promise<any>
       writeClipboard?: (text: string) => Promise<boolean>
+      openExternalUrl?: (url: string) => Promise<any>
+      inspectGitProject?: (targetDir?: string) => Promise<any>
+      switchWindow?: (targetName: string) => Promise<{ success: boolean; message: string }>
+      getWindowControls?: (limit?: number) => Promise<any[]>
+      findUIElement?: (query: string) => Promise<any>
+      invokeUIElement?: (query: string) => Promise<{ success: boolean; message: string }>
       getStartupSetting?: () => Promise<boolean>
-      minimizeDashboard?: () => void
       getSystemDiagnostics?: () => Promise<any>
       onKeyDiagnosticEvent?: (cb: (ev: any) => void) => () => void
       toggleAutostart?: (enabled: boolean) => Promise<boolean>
+      transcribeLocal?: (audioSamples: Float32Array | number[], requestedModel?: string) => Promise<{ text: string; model?: string; error?: string }>
+      getHardwareInfo?: () => Promise<{ machineId: string; machineName: string; platform: string; arch: string }>
+      activateLicense?: (payload: { licenseKey: string; tier: string }) => Promise<any>
+      getSubscription?: () => Promise<any>
+      openCheckout?: (url: string) => Promise<any>
     }
   }
 }
@@ -86,7 +96,7 @@ const getInitialApiKey = (): string => {
     const raw = localStorage.getItem('vesper_settings')
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed.apiKey && typeof parsed.apiKey === 'string' && parsed.apiKey.trim().length > 0) {
+      if (parsed.apiKey && typeof parsed.apiKey === 'string' && parsed.apiKey.trim().length > 0 && !parsed.apiKey.startsWith('gsk_vHrP')) {
         return parsed.apiKey.trim()
       }
     }
@@ -112,6 +122,7 @@ const getInitialSettings = (): AppSettings => {
     whisperModel: 'whisper-large-v3-turbo',
     whisperLanguage: 'auto',
     dictationMode: envMode,
+    dictationStyle: 'professional',
     aiPolishing: true,
     englishLettersOnly: true,
     ollamaModel: 'llama3.2',
@@ -130,7 +141,8 @@ const getInitialSettings = (): AppSettings => {
         ...defaults,
         ...parsed,
         apiKey: parsed.apiKey || defaults.apiKey,
-        dictationMode: parsed.dictationMode || defaults.dictationMode
+        dictationMode: parsed.dictationMode || defaults.dictationMode,
+        dictationStyle: parsed.dictationStyle || defaults.dictationStyle
       }
     }
   } catch (e) {}
@@ -312,8 +324,7 @@ export const App: React.FC = () => {
           const raw = localStorage.getItem('vesper_settings')
           if (raw) cached = JSON.parse(raw)
         } catch (e) {}
-        const viteEnvKey = (import.meta as any).env?.VITE_GROQ_API_KEY || ''
-        const validKey = [persisted?.apiKey, viteEnvKey, cached?.apiKey, settings.apiKey]
+        const validKey = [persisted?.apiKey, cached?.apiKey, settings.apiKey]
           .find((k) => typeof k === 'string' && k.trim().length > 0) || ''
 
         const merged = {
@@ -706,7 +717,7 @@ export const App: React.FC = () => {
 
       // Local Deterministic Rule Polishing Fallback (Zero network overhead, 100% offline)
       if (!polished) {
-        polished = polishWithLocalRules(validatedTranscript, context)
+        polished = polishWithLocalRules(validatedTranscript, context, settings.dictationStyle || 'professional')
       }
 
       // 6. Validation step AFTER polishing

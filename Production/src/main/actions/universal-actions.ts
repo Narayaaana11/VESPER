@@ -94,18 +94,111 @@ export class UniversalActionSystem {
           }
 
           const lower = appTarget.toLowerCase()
+
+          // 1. Windows Settings Protocol Handlers (ms-settings:)
+          const settingsMap: Record<string, string> = {
+            'settings': 'ms-settings:',
+            'windows settings': 'ms-settings:',
+            'system settings': 'ms-settings:',
+            'bluetooth': 'ms-settings:bluetooth',
+            'bluetooth settings': 'ms-settings:bluetooth',
+            'bluetooth devices': 'ms-settings:bluetooth',
+            'wifi': 'ms-settings:network-wifi',
+            'wifi settings': 'ms-settings:network-wifi',
+            'network': 'ms-settings:network-wifi',
+            'network settings': 'ms-settings:network-wifi',
+            'internet settings': 'ms-settings:network-wifi',
+            'sound': 'ms-settings:sound',
+            'sound settings': 'ms-settings:sound',
+            'audio settings': 'ms-settings:sound',
+            'volume settings': 'ms-settings:sound',
+            'display': 'ms-settings:display',
+            'display settings': 'ms-settings:display',
+            'screen settings': 'ms-settings:display',
+            'apps': 'ms-settings:appsfeatures',
+            'installed apps': 'ms-settings:appsfeatures',
+            'apps settings': 'ms-settings:appsfeatures',
+            'windows update': 'ms-settings:windowsupdate',
+            'update settings': 'ms-settings:windowsupdate',
+            'privacy settings': 'ms-settings:privacy',
+            'notifications': 'ms-settings:notifications',
+            'battery': 'ms-settings:powersleep',
+            'power settings': 'ms-settings:powersleep'
+          }
+
+          if (settingsMap[lower]) {
+            const uri = settingsMap[lower]
+            await shell.openExternal(uri)
+            return {
+              success: true,
+              actionId: action.actionId,
+              actionType: 'openApp',
+              outcome: 'success',
+              message: `Opened Windows Settings: ${appTarget}`,
+              verification: {
+                verified: true,
+                checks: ['ms_settings_uri_dispatched'],
+                timestamp: Date.now()
+              },
+              reversalAvailable: false
+            }
+          }
+
+          // 2. Project Folder Navigation
+          if (lower === 'project folder' || lower === 'my project folder' || lower === 'my project' || lower === 'project directory') {
+            const folderPath = action.parameters.folderPath || process.cwd()
+            shell.openPath(folderPath)
+            return {
+              success: true,
+              actionId: action.actionId,
+              actionType: 'openApp',
+              outcome: 'success',
+              message: `Opened project folder in File Explorer: ${folderPath}`,
+              verification: {
+                verified: true,
+                checks: ['folder_opened_in_explorer'],
+                timestamp: Date.now()
+              },
+              reversalAvailable: false
+            }
+          }
+
+          // 3. Browser Navigation
+          if (lower === 'browser' || lower === 'the browser' || lower === 'default browser') {
+            await shell.openExternal('https://google.com')
+            return {
+              success: true,
+              actionId: action.actionId,
+              actionType: 'openApp',
+              outcome: 'success',
+              message: 'Opened default browser',
+              verification: {
+                verified: true,
+                checks: ['browser_launched'],
+                timestamp: Date.now()
+              },
+              reversalAvailable: false
+            }
+          }
+
           if (lower === 'file manager' || lower === 'files' || lower === 'explorer') {
             appTarget = 'explorer'
-          } else if (lower === 'edge' || lower === 'openedge') {
+          } else if (lower === 'edge' || lower === 'openedge' || lower === 'microsoft edge') {
             appTarget = 'msedge'
-          } else if (lower === 'terminal' || lower === 'command prompt' || lower === 'cmd') {
+          } else if (lower === 'terminal' || lower === 'command prompt' || lower === 'cmd' || lower === 'windows terminal') {
             appTarget = 'cmd'
           } else if (lower === 'calculator' || lower === 'calc') {
             appTarget = 'calc'
-          } else if (lower === 'chrome') {
+          } else if (lower === 'chrome' || lower === 'google chrome') {
             appTarget = 'chrome'
           } else if (lower === 'notepad') {
             appTarget = 'notepad'
+          } else if (lower === 'visual studio code' || lower === 'vs code' || lower === 'vscode') {
+            appTarget = 'code'
+          } else if (lower === 'cursor') {
+            appTarget = 'cursor'
+          } else if (lower === 'powershell') {
+            appTarget = 'powershell'
           }
 
           // Windows app launching: handle common names or full paths
@@ -144,9 +237,12 @@ export class UniversalActionSystem {
         }
 
         case 'openURL': {
-          const url = (action.target || action.parameters.url || '').trim()
-          if (!url || !url.startsWith('http')) {
-            return this.failureResult(action, 'Invalid URL format')
+          let url = (action.target || action.parameters.url || '').trim()
+          if (!url) {
+            return this.failureResult(action, 'No URL specified')
+          }
+          if (!url.startsWith('http://') && !url.startsWith('https://')) {
+            url = 'https://' + url
           }
           await shell.openExternal(url)
           return {
@@ -251,15 +347,50 @@ export class UniversalActionSystem {
         }
 
         case 'runCommand': {
-          const command = action.parameters.command || action.target
-          if (!command) {
+          const rawCommand = (action.parameters.command || action.target || '').trim()
+          if (!rawCommand) {
             return this.failureResult(action, 'No command specified')
           }
 
-          const timeoutMs = action.parameters.timeoutMs || 8000
-          const cwd = action.parameters.cwd || process.cwd()
+          const cwd = action.parameters.cwd && fs.existsSync(action.parameters.cwd)
+            ? path.resolve(action.parameters.cwd)
+            : process.cwd()
 
-          const { stdout, stderr } = await execAsync(command, { timeout: timeoutMs, cwd })
+          // 1. High-Risk Command Protection
+          const lowerCmd = rawCommand.toLowerCase()
+          const dangerousPatterns = [
+            /\brm\s+-rf\s+[\/\*]/i,
+            /\brmdir\s+.*\/s/i,
+            /\bdel\s+.*(?:\/s|\/f)\s+[a-z]:/i,
+            /\bformat\s+[a-z]:/i,
+            /\bdrop\s+database\b/i,
+            /\bgit\s+push\s+.*--force\s+.*(?:main|master)/i
+          ]
+          if (dangerousPatterns.some(pattern => pattern.test(lowerCmd))) {
+            return this.failureResult(action, `Security safeguard: Destructive command rejected: "${rawCommand}"`)
+          }
+
+          // 2. Sensitive Credentials Staging Safeguard
+          if (lowerCmd.includes('git add') && (lowerCmd.includes('-a') || lowerCmd.includes(' .') || lowerCmd.includes(' *'))) {
+            const sensitiveFiles = ['.env', '.env.local', 'id_rsa', 'credentials.json']
+            const foundSensitive = sensitiveFiles.filter(f => fs.existsSync(path.join(cwd, f)))
+            if (foundSensitive.length > 0) {
+              return this.failureResult(
+                action,
+                `Security safeguard: Staging aborted. Sensitive credential files (${foundSensitive.join(', ')}) detected in ${path.basename(cwd)}. Ensure these files are listed in .gitignore before running git add.`
+              )
+            }
+          }
+
+          const timeoutMs = Math.min(action.parameters.timeoutMs || 8000, 30000)
+          const maxBuffer = 2 * 1024 * 1024 // 2MB limit
+
+          const { stdout, stderr } = await execAsync(rawCommand, { timeout: timeoutMs, cwd, maxBuffer })
+
+          // Bound output to max 50KB to protect IPC
+          const boundedStdout = stdout && stdout.length > 50000 ? stdout.slice(0, 50000) + '... [OUTPUT TRUNCATED]' : stdout?.trim()
+          const boundedStderr = stderr && stderr.length > 50000 ? stderr.slice(0, 50000) + '... [OUTPUT TRUNCATED]' : stderr?.trim()
+
           return {
             success: true,
             actionId: action.actionId,
@@ -267,12 +398,13 @@ export class UniversalActionSystem {
             outcome: 'success',
             message: 'Command executed successfully',
             details: {
-              stdout: stdout?.trim(),
-              stderr: stderr?.trim()
+              stdout: boundedStdout,
+              stderr: boundedStderr,
+              cwd
             },
             verification: {
               verified: true,
-              checks: ['exit_code_zero'],
+              checks: ['exit_code_zero', 'safe_command_execution'],
               timestamp: Date.now()
             },
             reversalAvailable: false

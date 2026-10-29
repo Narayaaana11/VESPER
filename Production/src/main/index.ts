@@ -207,6 +207,20 @@ function createCapsuleWindow(): void {
   }
 }
 
+function toggleHUD(): void {
+  if (capsuleWindow && !capsuleWindow.isDestroyed()) {
+    const primaryDisplay = screen.getPrimaryDisplay()
+    const { bounds } = primaryDisplay
+    const currentBounds = capsuleWindow.getBounds()
+    const centerX = bounds.x + Math.round((bounds.width - currentBounds.width) / 2)
+    capsuleWindow.setPosition(centerX, bounds.y + 12)
+    capsuleWindow.setAlwaysOnTop(true, 'screen-saver')
+    capsuleWindow.showInactive()
+    capsuleWindow.moveTop()
+    capsuleWindow.webContents.send('vesper:hotkey-triggered')
+  }
+}
+
 function createTray(): void {
   try {
     const fallbackIcon = nativeImage.createFromBuffer(
@@ -310,19 +324,6 @@ app.whenReady().then(() => {
     holdToTalkManager = new HoldToTalkManager(capsuleWindow, initialKey)
   }
 
-  const toggleHUD = (): void => {
-    if (capsuleWindow && !capsuleWindow.isDestroyed()) {
-      const primaryDisplay = screen.getPrimaryDisplay()
-      const { bounds } = primaryDisplay
-      const currentBounds = capsuleWindow.getBounds()
-      const centerX = bounds.x + Math.round((bounds.width - currentBounds.width) / 2)
-      capsuleWindow.setPosition(centerX, bounds.y + 12)
-      capsuleWindow.setAlwaysOnTop(true, 'screen-saver')
-      capsuleWindow.showInactive()
-      capsuleWindow.moveTop()
-      capsuleWindow.webContents.send('vesper:hotkey-triggered')
-    }
-  }
 
   registerGlobalShortcuts('CommandOrControl+Shift+Space', toggleHUD)
 

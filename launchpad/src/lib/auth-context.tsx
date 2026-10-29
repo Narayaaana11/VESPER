@@ -30,9 +30,13 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<boolean>;
   signup: (email: string, password: string, name?: string) => Promise<boolean>;
   loginWithGoogle: (email?: string, name?: string) => Promise<boolean>;
-  sendVerificationEmail: (email: string) => Promise<{ success: boolean; simulatedPin?: string; message?: string }>;
+  sendVerificationEmail: (
+    email: string,
+  ) => Promise<{ success: boolean; simulatedPin?: string; message?: string }>;
   verifyEmail: (email: string, code: string) => Promise<boolean>;
-  verifyLicense: (licenseKey: string) => Promise<{ valid: boolean; tier?: string; quota?: any; error?: string }>;
+  verifyLicense: (
+    licenseKey: string,
+  ) => Promise<{ valid: boolean; tier?: string; quota?: any; error?: string }>;
   logout: () => void;
 }
 
@@ -143,9 +147,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const loginWithGoogle = async (): Promise<boolean> => {
-    toast.info("Google Sign-In is currently in progress. Please use email authentication — we are working on that.", {
-      duration: 5000,
-    });
+    toast.info(
+      "Google Sign-In is currently in progress. Please use email authentication — we are working on that.",
+      {
+        duration: 5000,
+      },
+    );
     return false;
   };
 

@@ -13,6 +13,8 @@ import { localVectorRAG } from './local-vector-rag'
 import { SemanticDriftGuard } from './semantic-drift-guard'
 import { PromptArchitect } from './prompt-architect'
 import { VisionHarness } from './vision-harness'
+import { CommunicationEngine } from './communication-engine'
+import { TerminalCommandExtractor } from './terminal-command-extractor'
 
 export interface ProcessSpeechResult {
   task: UniversalTaskObject

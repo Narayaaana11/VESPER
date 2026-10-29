@@ -1,4 +1,4 @@
-import { Keyboard, Cpu, Sparkles, Check, Zap, Volume2, VolumeX } from "lucide-react";
+﻿import { Keyboard, Cpu, Sparkles, Check, Zap, Volume2, VolumeX } from "lucide-react";
 import { useState, useEffect } from "react";
 import { SpotlightCard, DecryptedText, ShinyText, Magnet } from "@/components/reactbits";
 
@@ -12,14 +12,14 @@ interface ShortcutRow {
 const SHORTCUT_ROWS: ShortcutRow[] = [
   {
     keys: ["Hold", "Right Alt"],
-    timing: "≥180ms",
+    timing: "â‰¥180ms",
     action: "Push-to-Talk Voice Dictation",
     context:
       "Transcribes audio on release and pastes directly at active cursor without losing focus.",
   },
   {
     keys: ["Double-tap", "Right Alt"],
-    timing: "≤380ms",
+    timing: "â‰¤380ms",
     action: "Toggle Persistent HUD Capsule",
     context:
       "Locks the floating capsule open with manual Record, Pause, Stop, and Discard controls.",
@@ -190,7 +190,7 @@ export function Shortcuts() {
                 key={k.label}
                 onMouseDown={() => {
                   setPressedKey(k.label);
-                  playKeyClick();
+                  playKeyClick(soundEnabled);
                 }}
                 onMouseUp={() => {
                   setPressedKey(null);

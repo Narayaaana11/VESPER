@@ -76,9 +76,10 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   <span>Zero Audio Retention Protocol</span>
                 </div>
                 <p className="mt-1.5 text-xs text-stark/90">
-                  VESPER operates on a zero-retention paradigm. Audio buffers are captured into volatile
-                  in-memory RAM slices, analyzed statelessly for speech tokens, and completely purged immediately
-                  upon transcription delivery. No human ever listens to your recordings, and your voice is never used to train public models.
+                  VESPER operates on a zero-retention paradigm. Audio buffers are captured into
+                  volatile in-memory RAM slices, analyzed statelessly for speech tokens, and
+                  completely purged immediately upon transcription delivery. No human ever listens
+                  to your recordings, and your voice is never used to train public models.
                 </p>
               </div>
 
@@ -87,7 +88,10 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   1. Information We Do Not Collect
                 </h4>
                 <p>
-                  We do not collect, log, or persist raw microphone audio, keystrokes outside activation hooks, clipboard contents, or internal window titles. Local Windows keyboard hooks intercept only the registered hotkey (default F8) and bypass all normal key typing.
+                  We do not collect, log, or persist raw microphone audio, keystrokes outside
+                  activation hooks, clipboard contents, or internal window titles. Local Windows
+                  keyboard hooks intercept only the registered hotkey (default F8) and bypass all
+                  normal key typing.
                 </p>
               </section>
 
@@ -96,7 +100,9 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   2. Account &amp; Licensing Telemetry
                 </h4>
                 <p>
-                  When you register for a VESPER license, we securely store your email, encrypted authentication credentials, and assigned license key in MongoDB Atlas to authenticate your software activation and meter tier quota.
+                  When you register for a VESPER license, we securely store your email, encrypted
+                  authentication credentials, and assigned license key in MongoDB Atlas to
+                  authenticate your software activation and meter tier quota.
                 </p>
               </section>
 
@@ -105,7 +111,9 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   3. User Feedback &amp; Communications
                 </h4>
                 <p>
-                  Any bug reports, ratings, or suggestions submitted through the platform or sent to <strong className="text-emerald">contact@vesper.ai</strong> are retained solely for developer support, product refinement, and answering your requests.
+                  Any bug reports, ratings, or suggestions submitted through the platform or sent to{" "}
+                  <strong className="text-emerald">contact@vesper.ai</strong> are retained solely
+                  for developer support, product refinement, and answering your requests.
                 </p>
               </section>
 
@@ -114,7 +122,9 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   4. Security &amp; Compliance
                 </h4>
                 <p>
-                  All network communication is TLS 1.3 encrypted. VESPER complies with GDPR data portability, CCPA disclosure rights, and zero-storage enterprise confidentiality standards.
+                  All network communication is TLS 1.3 encrypted. VESPER complies with GDPR data
+                  portability, CCPA disclosure rights, and zero-storage enterprise confidentiality
+                  standards.
                 </p>
               </section>
             </>
@@ -126,7 +136,8 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   <span>Commercial Software Licensing Agreement</span>
                 </div>
                 <p className="mt-1.5 text-xs text-titanium-silver">
-                  By downloading, installing, or executing VESPER Desktop, you agree to this non-exclusive, revocable software license agreement.
+                  By downloading, installing, or executing VESPER Desktop, you agree to this
+                  non-exclusive, revocable software license agreement.
                 </p>
               </div>
 
@@ -135,7 +146,10 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   1. License Grant
                 </h4>
                 <p>
-                  Subject to your license tier (Pro, Enterprise, or Developer), VESPER grants you a personal or organizational license to run the VESPER Windows executable across your registered devices. You may not decompile, reverse engineer the binary kernel, or distribute unlicensed copies.
+                  Subject to your license tier (Pro, Enterprise, or Developer), VESPER grants you a
+                  personal or organizational license to run the VESPER Windows executable across
+                  your registered devices. You may not decompile, reverse engineer the binary
+                  kernel, or distribute unlicensed copies.
                 </p>
               </section>
 
@@ -144,7 +158,9 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   2. Push-to-Talk Windows Execution
                 </h4>
                 <p>
-                  VESPER utilizes low-level Win32 keyboard and audio hooks to enable instant caret insertion into third-party processes (such as Cursor, VS Code, and Slack). Users maintain full operational responsibility for content dictated into their systems.
+                  VESPER utilizes low-level Win32 keyboard and audio hooks to enable instant caret
+                  insertion into third-party processes (such as Cursor, VS Code, and Slack). Users
+                  maintain full operational responsibility for content dictated into their systems.
                 </p>
               </section>
 
@@ -153,7 +169,10 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   3. User Feedback &amp; Improvements
                 </h4>
                 <p>
-                  We welcome builder feedback at <strong className="text-emerald">contact@vesper.ai</strong>. By submitting ideas, you grant VESPER the right to implement software improvements, bug fixes, and feature requests without royalty.
+                  We welcome builder feedback at{" "}
+                  <strong className="text-emerald">contact@vesper.ai</strong>. By submitting ideas,
+                  you grant VESPER the right to implement software improvements, bug fixes, and
+                  feature requests without royalty.
                 </p>
               </section>
 
@@ -162,7 +181,9 @@ export function LegalModal({ isOpen, onClose, defaultTab = "privacy" }: LegalMod
                   4. Warranty &amp; Liability
                 </h4>
                 <p>
-                  VESPER is provided "as is" with enterprise stability engineering. We disclaim all implied warranties of merchantability or fitness for a particular purpose to the maximum extent permitted by applicable law.
+                  VESPER is provided "as is" with enterprise stability engineering. We disclaim all
+                  implied warranties of merchantability or fitness for a particular purpose to the
+                  maximum extent permitted by applicable law.
                 </p>
               </section>
             </>

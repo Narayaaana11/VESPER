@@ -39,10 +39,13 @@ const PLANS: PricingPlan[] = [
     badge: 'Stripe Instant',
     popular: true,
     description: 'Unlimited daily dictation, high-speed Groq LPU pipeline, and priority cloud acceleration.',
-    monthlyPrice: 19,
-    annualPrice: 15,
+    monthlyPrice: 29,
+    annualPrice: 24,
     features: [
-      'Unlimited daily dictation (no 30m cap)',
+      'Unlimited local Whisper ONNX transcription ($0 cost)',
+      '20 hours/mo pooled Cloud Voice (1,200 mins Groq Whisper Turbo)',
+      '5,000,000 monthly cloud tokens (Llama 3.3 70B priority)',
+      'Up to 3 workstation licenses with auto-sync',
       'Sub-800ms ultra-low latency Groq LPU pipeline',
       'Instant Stripe Checkout & auto-provisioning',
       'In-place Selection Transformer (Edit Mode)',
@@ -57,8 +60,8 @@ const PLANS: PricingPlan[] = [
     id: 'enterprise',
     name: 'Enterprise',
     description: 'Dedicated infrastructure, custom fine-tuned Whisper models, and zero-retention privacy.',
-    monthlyPrice: 79,
-    annualPrice: 65,
+    monthlyPrice: 199,
+    annualPrice: 165,
     features: [
       'Unlimited team dictation & central management',
       'Dedicated enterprise Groq & local GPU clusters',
@@ -336,12 +339,12 @@ export const PricingTable: React.FC<{ onSelectPlan?: (planId: string) => void }>
             </div>
 
             <p style={{ fontSize: '11px', color: 'var(--wf-text-muted)', marginBottom: 12, lineHeight: 1.4 }}>
-              Enter your subscription license key received via Stripe confirmation email or procurement. (Instant test key: <code style={{ color: '#38bdf8', userSelect: 'all' }}>VESPER-PRO-UNLIMITED</code>)
+              Enter your subscription license key received via Stripe confirmation email or procurement.
             </p>
 
             <input
               type="text"
-              placeholder="e.g. VESPER-PRO-XXXX or VESPER-PRO-UNLIMITED"
+              placeholder="e.g. VESPER-PRO-XXXX or VESPER-ENT-XXXX"
               value={licenseKeyInput}
               onChange={(e) => setLicenseKeyInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleActivateLicense()}

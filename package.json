@@ -11,9 +11,7 @@
     "test": "npm run --prefix Production test",
     "pack": "npm run --prefix Production pack",
     "launchpad:dev": "npm run --prefix launchpad dev",
-    "launchpad:build": "npm run --prefix launchpad build",
-    "prototype:dev": "npm run --prefix Prototype dev",
-    "prototype:test": "npm run --prefix Prototype test"
+    "launchpad:build": "npm run --prefix launchpad build"
   },
   "dependencies": {
     "@types/animejs": "^3.1.13",

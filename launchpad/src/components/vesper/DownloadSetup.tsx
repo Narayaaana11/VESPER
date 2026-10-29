@@ -48,8 +48,8 @@ export function DownloadSetup() {
           Zero-friction setup. Running in under two minutes.
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Download the pre-compiled native installer, activate your VESPER subscription license, and begin speaking
-          anywhere in Windows.
+          Download the pre-compiled native installer, activate your VESPER subscription license, and
+          begin speaking anywhere in Windows.
         </p>
       </div>
 
@@ -68,7 +68,12 @@ export function DownloadSetup() {
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-semibold text-foreground">VESPER for Windows</h3>
                   <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[10px] text-primary font-semibold">
-                    <ShinyText text="Official Release" speed={2} color="#ff6b00" shineColor="#ffffff" />
+                    <ShinyText
+                      text="Official Release"
+                      speed={2}
+                      color="#ff6b00"
+                      shineColor="#ffffff"
+                    />
                   </span>
                 </div>
                 <p className="font-mono text-[11px] text-muted-foreground">
@@ -105,7 +110,9 @@ export function DownloadSetup() {
                 <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" />
                 <span>Verified Release Package</span>
               </div>
-              <span className="font-mono text-[11px] text-primary font-semibold">SHA-256 Checksum Verified</span>
+              <span className="font-mono text-[11px] text-primary font-semibold">
+                SHA-256 Checksum Verified
+              </span>
             </div>
 
             {/* Windows SmartScreen Note */}
@@ -166,20 +173,26 @@ export function DownloadSetup() {
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 font-mono text-[10px] font-semibold text-primary">
                     1
                   </span>
-                  <span className="text-foreground font-semibold">Activate Your VESPER Subscription License</span>
+                  <span className="text-foreground font-semibold">
+                    Activate Your VESPER Subscription License
+                  </span>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="space-y-3.5 text-sm text-muted-foreground pb-4">
                 <p>
                   VESPER authenticates desktop sessions against your developer subscription license.
-                  Sign in with Google or verify your email on this portal to generate your license key.
+                  Sign in with Google or verify your email on this portal to generate your license
+                  key.
                 </p>
                 <ol className="list-decimal space-y-1.5 pl-5 text-xs text-muted-foreground">
                   <li>Create your account or sign in using the top navigation bar.</li>
                   <li>Verify your email address via the 6-digit PIN sent to your inbox.</li>
                   <li>
                     Copy your assigned license key (format:{" "}
-                    <span className="font-mono text-foreground font-medium">VESPER-XXXX-XXXX-XXXX</span>).
+                    <span className="font-mono text-foreground font-medium">
+                      VESPER-XXXX-XXXX-XXXX
+                    </span>
+                    ).
                   </li>
                 </ol>
                 <a
@@ -237,14 +250,19 @@ export function DownloadSetup() {
                   </li>
                   <li>
                     Navigate to Settings, paste your{" "}
-                    <span className="font-mono text-foreground font-medium">VESPER_LICENSE_KEY</span>, and pick your
-                    preferred mode (Direct Dictation or Smart Copilot).
+                    <span className="font-mono text-foreground font-medium">
+                      VESPER_LICENSE_KEY
+                    </span>
+                    , and pick your preferred mode (Direct Dictation or Smart Copilot).
                   </li>
                   <li>
-                    Click <span className="font-mono text-foreground font-medium">Save Settings</span>: you are
-                    now ready to hold{" "}
-                    <span className="kbd font-mono text-[11px] text-foreground bg-slate-100 border border-slate-300 px-1 py-0.5 rounded">F8</span> and
-                    speak anywhere!
+                    Click{" "}
+                    <span className="font-mono text-foreground font-medium">Save Settings</span>:
+                    you are now ready to hold{" "}
+                    <span className="kbd font-mono text-[11px] text-foreground bg-slate-100 border border-slate-300 px-1 py-0.5 rounded">
+                      F8
+                    </span>{" "}
+                    and speak anywhere!
                   </li>
                 </ul>
               </AccordionContent>

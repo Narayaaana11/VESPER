@@ -2,7 +2,7 @@ export interface TokenSession {
   id: string
   timestamp: number
   model: string
-  provider: 'groq' | 'ollama' | 'local' | 'mock' | 'gemini'
+  provider: 'groq' | 'ollama' | 'local' | 'mock' | 'gemini' | 'gemini' | 'gemini'
   promptTokens: number
   completionTokens: number
   totalTokens: number
@@ -116,7 +116,7 @@ export class TokenUsageService {
 
   public static recordUsage(params: {
     model: string
-    provider: 'groq' | 'ollama' | 'local' | 'mock'
+    provider: 'groq' | 'ollama' | 'local' | 'mock' | 'gemini'
     promptTokens: number
     completionTokens: number
     totalTokens?: number

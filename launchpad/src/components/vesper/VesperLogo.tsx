@@ -34,11 +34,26 @@ export const VesperLogo: React.FC<VesperLogoProps> = ({
             <stop offset="100%" stopColor="#fed7aa" />
           </linearGradient>
           <filter id="vLaunchGlow" x="-15%" y="-15%" width="130%" height="130%">
-            <feDropShadow dx="0" dy="8" stdDeviation="14" floodColor="#ea580c" floodOpacity="0.25" />
+            <feDropShadow
+              dx="0"
+              dy="8"
+              stdDeviation="14"
+              floodColor="#ea580c"
+              floodOpacity="0.25"
+            />
           </filter>
         </defs>
         <rect x="20" y="20" width="472" height="472" rx="116" fill="#ffffff" />
-        <rect x="20" y="20" width="472" height="472" rx="116" fill="none" stroke="#ffedd5" strokeWidth="12" />
+        <rect
+          x="20"
+          y="20"
+          width="472"
+          height="472"
+          rx="116"
+          fill="none"
+          stroke="#ffedd5"
+          strokeWidth="12"
+        />
         <g filter="url(#vLaunchGlow)">
           <path d="M104 136 L192 136 L256 320 L204 320 Z" fill="url(#vLaunchLogoGrad)" />
           <path d="M408 136 L320 136 L256 320 L308 320 Z" fill="url(#vLaunchLogoGrad)" />

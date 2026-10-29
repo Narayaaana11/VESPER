@@ -66,8 +66,8 @@ export function Footer() {
               </span>
             </div>
             <p className="text-xs leading-relaxed text-titanium-silver">
-              Hardware-hooked push-to-talk ambient intelligence engine for Windows 10/11. Hold Right Alt,
-              speak, and paste directly at your cursor without stealing window focus.
+              Hardware-hooked push-to-talk ambient intelligence engine for Windows 10/11. Hold Right
+              Alt, speak, and paste directly at your cursor without stealing window focus.
             </p>
             <div className="inline-flex items-center gap-2 rounded-full border border-titanium-border bg-titanium-elevated px-3 py-1 font-mono text-[10px] text-titanium-silver">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
@@ -111,7 +111,10 @@ export function Footer() {
             </h4>
             <ul className="space-y-2 text-xs">
               <li>
-                <a href="/guidance" className="hover:text-emerald text-emerald font-semibold transition-colors flex items-center gap-1.5">
+                <a
+                  href="/guidance"
+                  className="hover:text-emerald text-emerald font-semibold transition-colors flex items-center gap-1.5"
+                >
                   <span>Developer Guidance &amp; Manual</span>
                 </a>
               </li>

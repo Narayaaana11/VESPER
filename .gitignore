@@ -50,3 +50,14 @@ resources/models/transformers-cache/
 # Landing page repo (tracked in its own git repo)
 Landing/
 
+
+# Local mock databases & session state
+.data/
+launchpad/.data/
+
+# Temporary scratch and debug scripts
+scratch/
+
+# Reference cloned repositories
+reference/
+

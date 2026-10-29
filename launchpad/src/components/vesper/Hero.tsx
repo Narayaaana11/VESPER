@@ -102,8 +102,8 @@ export function Hero() {
           <span className="kbd font-mono text-slate-900 font-bold bg-slate-100 border border-slate-300 px-2 py-0.5 rounded shadow-sm">
             Right Alt
           </span>
-          , speak naturally, and watch dense, pre-polished text paste directly at
-          your cursor in sub-180ms. Follows the Zero-Backspace Rule.
+          , speak naturally, and watch dense, pre-polished text paste directly at your cursor in
+          sub-180ms. Follows the Zero-Backspace Rule.
         </p>
 
         {/* Action CTAs */}

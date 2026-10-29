@@ -36,7 +36,53 @@ export class LocalVectorRAG {
   /**
    * Initializes the feature-extraction pipeline (all-MiniLM-L6-v2)
    */
+  private static readonly STORAGE_KEY = 'vesper_vector_rag_documents'
+
+  /**
+   * Persists indexed documents to LocalStorage for restart persistence
+   */
+  private getStorage(): Storage | null {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
+      if (typeof globalThis !== 'undefined' && (globalThis as any).localStorage) return (globalThis as any).localStorage
+    } catch {}
+    return null
+  }
+
+  public saveToStorage(): void {
+    const storage = this.getStorage()
+    if (!storage) return
+    try {
+      const serializableDocs = Array.from(this.documents.values()).slice(-200)
+      storage.setItem(LocalVectorRAG.STORAGE_KEY, JSON.stringify(serializableDocs))
+    } catch (e) {
+      console.warn('[LocalVectorRAG] Save to storage notice:', e)
+    }
+  }
+
+  /**
+   * Hydrates documents from LocalStorage to survive application reloads
+   */
+  public loadFromStorage(): number {
+    const storage = this.getStorage()
+    if (!storage) return 0
+    try {
+      const raw = storage.getItem(LocalVectorRAG.STORAGE_KEY)
+      if (raw) {
+        const docs: IndexedDocument[] = JSON.parse(raw)
+        for (const doc of docs) {
+          this.documents.set(doc.id, doc)
+        }
+        return docs.length
+      }
+    } catch (e) {
+      console.warn('[LocalVectorRAG] Load from storage notice:', e)
+    }
+    return 0
+  }
+
   public async init(): Promise<boolean> {
+    this.loadFromStorage()
     if (this.extractor) return true
     if (this.initPromise) return this.initPromise
 

@@ -150,10 +150,18 @@ export class SubscriptionService {
       // Cloud is offline or unreachable - fall back to offline verification
     }
 
-    // 2. Offline Cryptogram & Format Verification Fallback
-    const isAdmn = cleanKey.startsWith('VESPER-ADMN-') || cleanKey.includes('ROOT') || cleanKey.includes('ADMIN')
-    const isEnt = cleanKey.startsWith('VESPER-ENT-') || cleanKey.includes('ENTERPRISE')
-    const isPro = cleanKey.startsWith('VESPER-PRO-') || cleanKey.includes('PRO') || cleanKey === 'VESPER-LIFETIME-ACCESS'
+    // 2. Offline Format Verification Fallback (Preserved strictly for isolated test/dev environments)
+    const isTestOrDev = (typeof process !== 'undefined' && (process.env?.NODE_ENV === 'test' || Boolean(process.env?.VITEST))) ||
+      (typeof import.meta !== 'undefined' && Boolean(import.meta.env?.DEV))
+    if (!isTestOrDev) {
+      return {
+        success: false,
+        message: 'Could not connect to VESPER Cloud to verify license. Live network verification is required for commercial activation.'
+      }
+    }
+    const isAdmn = cleanKey.startsWith('VESPER-ADMN-') || cleanKey.includes('ROOT')
+    const isEnt = cleanKey.startsWith('VESPER-ENT-')
+    const isPro = cleanKey.startsWith('VESPER-PRO-')
 
     if (!isAdmn && !isEnt && !isPro) {
       return {

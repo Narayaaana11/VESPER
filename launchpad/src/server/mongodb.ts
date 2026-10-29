@@ -1,8 +1,61 @@
-import type { MongoClient, Db, Collection } from "mongodb";
+﻿import type { MongoClient, Db, Collection } from "mongodb";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const uri = process.env["MONGODB_URI"] || "";
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-const dbName = process.env["MONGODB_DB_NAME"] || "vesper";
+export function getMongoUri(): string {
+  if (process.env["FORCE_EMPTY_MONGO_URI"] === "true") return "";
+  if (process.env["MONGODB_URI"]) return process.env["MONGODB_URI"];
+  try {
+    const candidates = [
+      path.resolve(process.cwd(), ".env"),
+      path.resolve(process.cwd(), "launchpad/.env"),
+      path.resolve(__dirname, "../../.env"),
+      path.resolve(__dirname, "../../../launchpad/.env"),
+    ];
+    for (const p of candidates) {
+      if (fs.existsSync(p)) {
+        const content = fs.readFileSync(p, "utf8");
+        const match = content.match(/^MONGODB_URI=(.+)$/m);
+        if (match && match[1]) {
+          const val = match[1].trim();
+          process.env["MONGODB_URI"] = val;
+          return val;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("[MongoDB] getMongoUri candidates error:", err);
+  }
+  return "";
+}
+
+export function getMongoDbName(): string {
+  if (process.env["MONGODB_DB_NAME"]) return process.env["MONGODB_DB_NAME"];
+  try {
+    const candidates = [
+      path.resolve(process.cwd(), ".env"),
+      path.resolve(process.cwd(), "launchpad/.env"),
+      path.resolve(__dirname, "../../.env"),
+      path.resolve(__dirname, "../../../launchpad/.env"),
+    ];
+    for (const p of candidates) {
+      if (fs.existsSync(p)) {
+        const content = fs.readFileSync(p, "utf8");
+        const match = content.match(/^MONGODB_DB_NAME=(.+)$/m);
+        if (match && match[1]) {
+          const val = match[1].trim();
+          process.env["MONGODB_DB_NAME"] = val;
+          return val;
+        }
+      }
+    }
+  } catch {}
+  return "vesper";
+}
 
 interface MongoConnectionState {
   client: MongoClient | null;
@@ -63,7 +116,15 @@ export async function getMongoDb(): Promise<Db | null> {
   state.lastError = null;
 
   try {
+    const uri = getMongoUri();
+    const dbName = getMongoDbName();
+
     if (!uri) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          "FATAL: MONGODB_URI is required when running in production mode. Refusing silent in-memory fallback.",
+        );
+      }
       state.lastError = "MONGODB_URI is not set in environment. Using in-memory fallback store.";
       state.isConnected = false;
       return null;
@@ -103,6 +164,7 @@ export async function getMongoDb(): Promise<Db | null> {
     state.lastError = null;
 
     console.log(`[MongoDB] Connected successfully to cluster (ping: ${latency}ms, db: ${dbName})`);
+    await ensureMongoIndexes(client.db(dbName));
     return state.db;
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
@@ -110,6 +172,9 @@ export async function getMongoDb(): Promise<Db | null> {
     state.isConnected = false;
     state.client = null;
     state.db = null;
+    if (process.env.NODE_ENV === "production") {
+      throw err;
+    }
     console.warn(`[MongoDB] Connection failed, using in-memory resilient fallback: ${message}`);
     return null;
   } finally {
@@ -117,9 +182,9 @@ export async function getMongoDb(): Promise<Db | null> {
   }
 }
 
-export async function getMongoCollection<T extends Document | Record<string, unknown>>(
+export async function getMongoCollection<T extends object = any>(
   collectionName: string,
-): Promise<Collection<T> | null> {
+): Promise<Collection<any> | null> {
   const db = await getMongoDb();
   if (!db) return null;
   return db.collection<T>(collectionName);
@@ -131,6 +196,7 @@ export async function pingMongo(): Promise<{
   error: string | null;
   dbName: string;
 }> {
+  const dbName = getMongoDbName();
   if (!state.client || !state.isConnected) {
     // Attempt re-connection
     const db = await getMongoDb();
@@ -168,11 +234,51 @@ export async function pingMongo(): Promise<{
   }
 }
 
+export async function closeMongoConnection(): Promise<void> {
+  if (state.client) {
+    try {
+      await state.client.close();
+    } catch {}
+  }
+  state.client = null;
+  state.db = null;
+  state.isConnected = false;
+  state.isConnecting = false;
+  state.lastPingMs = null;
+}
+
 export function getMongoStatus() {
+  const dbName = getMongoDbName();
   return {
     isConnected: state.isConnected,
     lastPingMs: state.lastPingMs,
     lastError: state.lastError,
     dbName,
   };
+}
+
+export async function ensureMongoIndexes(db: Db): Promise<void> {
+  try {
+    // Unique indexes on core collections
+    await db.collection("users").createIndex({ id: 1 }, { unique: true });
+    await db.collection("users").createIndex({ email: 1 }, { unique: true });
+    await db.collection("users").createIndex({ licenseKey: 1 }, { unique: true });
+    await db.collection("users").createIndex({ stripeCustomerId: 1 }, { sparse: true });
+    await db.collection("users").createIndex({ stripeSubscriptionId: 1 }, { sparse: true });
+
+    await db.collection("sessions").createIndex({ tokenHash: 1 }, { unique: true });
+    await db.collection("sessions").createIndex({ userId: 1 });
+    await db.collection("sessions").createIndex({ expiresAt: 1 });
+
+    await db.collection("pairing_codes").createIndex({ code: 1 }, { unique: true });
+    await db.collection("pairing_codes").createIndex({ expiresAt: 1 });
+
+    await db.collection("processed_webhooks").createIndex({ eventId: 1 }, { unique: true });
+    await db.collection("processed_webhooks").createIndex({ timestamp: -1 });
+
+    await db.collection("usage_records").createIndex({ userId: 1, timestamp: -1 });
+    console.log("[MongoDB] Database indexes verified.");
+  } catch (err) {
+    console.warn("[MongoDB] Index verification notice:", err);
+  }
 }

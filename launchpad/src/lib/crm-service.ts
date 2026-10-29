@@ -1,10 +1,16 @@
-import type { CrmStats, Lead, LeadStatus } from "@/server/db";
+function getAuthHeaders(): Record<string, string> {
+  if (typeof localStorage === 'undefined') return {};
+  const token = localStorage.getItem('vesper_auth_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+﻿import type { CrmStats, Lead, LeadStatus } from "@/server/db";
 
 export type { CrmStats, Lead, LeadStatus };
 
 export const crmService = {
   async getStats(): Promise<CrmStats> {
-    const res = await fetch("/api/crm/stats");
+    const res = await fetch("/api/crm/stats", { headers: getAuthHeaders() });
     if (!res.ok) throw new Error("Failed to load CRM stats");
     return res.json();
   },
@@ -14,7 +20,7 @@ export const crmService = {
     if (query) params.set("q", query);
     if (status && status !== "All") params.set("status", status);
 
-    const res = await fetch(`/api/crm/leads?${params.toString()}`);
+    const res = await fetch(`/api/crm/leads?${params.toString()}`, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error("Failed to load CRM leads");
     return res.json();
   },
@@ -40,13 +46,18 @@ export const crmService = {
       ...(data.useCase ? { useCase: data.useCase } : {}),
       ...(data.platforms ? { platforms: data.platforms } : {}),
       ...(data.hardware ? { hardware: data.hardware } : {}),
-      dealValue: typeof data.dealValue === "number" ? data.dealValue : (typeof data.value === "number" ? data.value : 0),
+      dealValue:
+        typeof data.dealValue === "number"
+          ? data.dealValue
+          : typeof data.value === "number"
+            ? data.value
+            : 0,
       status: data.status || (data.stage as LeadStatus) || "New Lead",
       ...(data.notes ? { notes: data.notes } : {}),
     };
     const res = await fetch("/api/crm/leads", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error("Failed to create lead");
@@ -61,7 +72,7 @@ export const crmService = {
     };
     const res = await fetch(`/api/crm/leads/${id}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...getAuthHeaders() },
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error("Failed to update lead");
@@ -70,14 +81,12 @@ export const crmService = {
   },
 
   async deleteLead(id: string): Promise<boolean> {
-    const res = await fetch(`/api/crm/leads/${id}`, {
-      method: "DELETE",
-    });
+    const res = await fetch(`/api/crm/leads/${id}`, { method: "DELETE", headers: getAuthHeaders() });
     return res.ok;
   },
 
   async seedInitialLeads(): Promise<void> {
-    const res = await fetch("/api/crm/seed", { method: "POST" });
+    const res = await fetch("/api/crm/seed", { method: "POST", headers: getAuthHeaders() });
     if (!res.ok) throw new Error("Failed to reset CRM leads");
   },
 
@@ -107,7 +116,7 @@ export const crmService = {
       "Created At",
     ];
 
-    const rows = leads.map((l) => [
+    const rows = (leads || []).map((l) => [
       `"#${l.position}"`,
       `"${l.name.replace(/"/g, '""')}"`,
       `"${l.email.replace(/"/g, '""')}"`,

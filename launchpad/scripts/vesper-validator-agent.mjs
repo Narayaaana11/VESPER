@@ -54,9 +54,13 @@ export class VesperValidatorAgent {
   }
 
   logHeader(title) {
-    console.log(`\n${colors.bold}${colors.emerald}════════════════════════════════════════════════════════════════════════════════${colors.reset}`);
+    console.log(
+      `\n${colors.bold}${colors.emerald}════════════════════════════════════════════════════════════════════════════════${colors.reset}`,
+    );
     console.log(`${colors.bold}${colors.emerald}  ▶  ${title}${colors.reset}`);
-    console.log(`${colors.dim}${colors.titanium}────────────────────────────────────────────────────────────────────────────────${colors.reset}`);
+    console.log(
+      `${colors.dim}${colors.titanium}────────────────────────────────────────────────────────────────────────────────${colors.reset}`,
+    );
   }
 
   record(suite, testName, passed, details = {}, durationMs = 0) {
@@ -159,23 +163,27 @@ export class VesperValidatorAgent {
       return { length: html.length, hasMetaViewport: html.includes("viewport") };
     });
 
-    await this.runStep("Routes", "GET /guidance (Startup Guide Hub) renders all 5 documentation pillars", async () => {
-      const res = await fetch(`${this.baseUrl}/guidance`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const html = await res.text();
-      const expectedSections = [
-        "VESPER Guidance",
-        "Hardware",
-        "Zero-Backspace",
-        "Neural Speech Pipeline",
-      ];
-      for (const section of expectedSections) {
-        if (!html.includes(section)) {
-          throw new Error(`Missing expected documentation section: '${section}'`);
+    await this.runStep(
+      "Routes",
+      "GET /guidance (Startup Guide Hub) renders all 5 documentation pillars",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/guidance`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const html = await res.text();
+        const expectedSections = [
+          "VESPER Guidance",
+          "Hardware",
+          "Zero-Backspace",
+          "Neural Speech Pipeline",
+        ];
+        for (const section of expectedSections) {
+          if (!html.includes(section)) {
+            throw new Error(`Missing expected documentation section: '${section}'`);
+          }
         }
-      }
-      return { status: 200, length: html.length };
-    });
+        return { status: 200, length: html.length };
+      },
+    );
 
     await this.runStep("Routes", "GET /admin (Admin Portal) renders successfully", async () => {
       const res = await fetch(`${this.baseUrl}/admin`);
@@ -201,23 +209,29 @@ export class VesperValidatorAgent {
       return { bytes: buffer.byteLength, contentType };
     });
 
-    await this.runStep("Routes", "GET /api/download/windows serves verified standalone setup binary", async () => {
-      const res = await fetch(`${this.baseUrl}/api/download/windows`, { method: "HEAD" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-      const contentType = res.headers.get("content-type") || "";
-      const contentLength = res.headers.get("content-length") || "0";
-      const contentDisposition = res.headers.get("content-disposition") || "";
-      if (!contentType.includes("portable-executable") && !contentType.includes("octet-stream")) {
-        throw new Error(`Unexpected content-type: ${contentType}`);
-      }
-      if (parseInt(contentLength, 10) < 100000000) {
-        throw new Error(`Executable file size smaller than expected 100MB: ${contentLength} bytes`);
-      }
-      if (!contentDisposition.includes("VESPER-Setup-1.0.0.exe")) {
-        throw new Error(`Unexpected content-disposition header: ${contentDisposition}`);
-      }
-      return { contentLength: parseInt(contentLength, 10), contentType, contentDisposition };
-    });
+    await this.runStep(
+      "Routes",
+      "GET /api/download/windows serves verified standalone setup binary",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/download/windows`, { method: "HEAD" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        const contentType = res.headers.get("content-type") || "";
+        const contentLength = res.headers.get("content-length") || "0";
+        const contentDisposition = res.headers.get("content-disposition") || "";
+        if (!contentType.includes("portable-executable") && !contentType.includes("octet-stream")) {
+          throw new Error(`Unexpected content-type: ${contentType}`);
+        }
+        if (parseInt(contentLength, 10) < 100000000) {
+          throw new Error(
+            `Executable file size smaller than expected 100MB: ${contentLength} bytes`,
+          );
+        }
+        if (!contentDisposition.includes("VESPER-Setup-1.0.0.exe")) {
+          throw new Error(`Unexpected content-disposition header: ${contentDisposition}`);
+        }
+        return { contentLength: parseInt(contentLength, 10), contentType, contentDisposition };
+      },
+    );
   }
 
   // =========================================================================
@@ -226,41 +240,39 @@ export class VesperValidatorAgent {
   async testSecurityAndSanitization() {
     this.logHeader("SUITE 3: Strict Secret & Vendor Sanitization (Zero-Tolerance)");
 
-    const endpointsToScan = [
-      "/",
-      "/guidance",
-      "/admin",
-      "/api/health",
-      "/api/crm/stats",
-    ];
+    const endpointsToScan = ["/", "/guidance", "/admin", "/api/health", "/api/crm/stats"];
 
     for (const ep of endpointsToScan) {
-      await this.runStep("Security", `Sanitization Scan: ${ep} contains NO leaked keys or vendor names`, async () => {
-        const res = await fetch(`${this.baseUrl}${ep}`);
-        const text = await res.text();
+      await this.runStep(
+        "Security",
+        `Sanitization Scan: ${ep} contains NO leaked keys or vendor names`,
+        async () => {
+          const res = await fetch(`${this.baseUrl}${ep}`);
+          const text = await res.text();
 
-        // 1. Scan for legacy terms
-        if (/littlebird/i.test(text)) {
-          throw new Error(`Found prohibited string 'Littlebird' in ${ep}`);
-        }
+          // 1. Scan for legacy terms
+          if (/littlebird/i.test(text)) {
+            throw new Error(`Found prohibited string 'Littlebird' in ${ep}`);
+          }
 
-        // 2. Scan for external provider references
-        if (/groq/i.test(text)) {
-          throw new Error(`Found prohibited string 'Groq' in ${ep}`);
-        }
+          // 2. Scan for external provider references
+          if (/groq/i.test(text)) {
+            throw new Error(`Found prohibited string 'Groq' in ${ep}`);
+          }
 
-        // 3. Scan for secret API key formats
-        if (/gsk_[a-zA-Z0-9]{20,}/.test(text)) {
-          throw new Error(`Found live API key pattern 'gsk_...' in ${ep}`);
-        }
+          // 3. Scan for secret API key formats
+          if (/gsk_[a-zA-Z0-9]{20,}/.test(text)) {
+            throw new Error(`Found live API key pattern 'gsk_...' in ${ep}`);
+          }
 
-        // 4. Scan for MongoDB password leaks
-        if (/mongodb\+srv:\/\/[^:]+:[^@]+@/i.test(text)) {
-          throw new Error(`Raw MongoDB connection URI leaked with password in ${ep}`);
-        }
+          // 4. Scan for MongoDB password leaks
+          if (/mongodb\+srv:\/\/[^:]+:[^@]+@/i.test(text)) {
+            throw new Error(`Raw MongoDB connection URI leaked with password in ${ep}`);
+          }
 
-        return { scannedChars: text.length, clean: true };
-      });
+          return { scannedChars: text.length, clean: true };
+        },
+      );
     }
   }
 
@@ -273,54 +285,67 @@ export class VesperValidatorAgent {
 
     const testEmail = `agent.qa.${Date.now()}@vesper.ai`;
 
-    await this.runStep("Auth", "POST /api/auth/signup activates account instantly with welcome email", async () => {
-      const res = await fetch(`${this.baseUrl}/api/auth/signup`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+    await this.runStep(
+      "Auth",
+      "POST /api/auth/signup activates account instantly with welcome email",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/auth/signup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: testEmail,
+            password: "SecureValidationPassword123!",
+            name: "QA Validation Bot",
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        const data = await res.json();
+        if (!data.token) throw new Error("No authentication token returned on signup");
+        if (!data.user?.licenseKey || !data.user.licenseKey.startsWith("VESPER-")) {
+          throw new Error(`Invalid license key assigned: ${data.user?.licenseKey}`);
+        }
+        if (data.user.isVerified !== true) {
+          throw new Error("User was not marked verified immediately (no PIN needed)");
+        }
+        if (data.user.licenseActive !== true) {
+          throw new Error("License was not activated immediately");
+        }
+
+        this.activeUser = {
           email: testEmail,
-          password: "SecureValidationPassword123!",
-          name: "QA Validation Bot",
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      const data = await res.json();
-      if (!data.token) throw new Error("No authentication token returned on signup");
-      if (!data.user?.licenseKey || !data.user.licenseKey.startsWith("VESPER-")) {
-        throw new Error(`Invalid license key assigned: ${data.user?.licenseKey}`);
-      }
-      if (data.user.isVerified !== true) {
-        throw new Error("User was not marked verified immediately (no PIN needed)");
-      }
-      if (data.user.licenseActive !== true) {
-        throw new Error("License was not activated immediately");
-      }
+          licenseKey: data.user.licenseKey,
+          tier: data.user.tier,
+        };
 
-      this.activeUser = {
-        email: testEmail,
-        licenseKey: data.user.licenseKey,
-        tier: data.user.tier,
-      };
+        return {
+          verified: true,
+          licenseKey: data.user.licenseKey,
+          tier: data.user.tier,
+        };
+      },
+    );
 
-      return {
-        verified: true,
-        licenseKey: data.user.licenseKey,
-        tier: data.user.tier,
-      };
-    });
-
-    await this.runStep("Auth", "POST /api/auth/google advises user to use email authentication", async () => {
-      const res = await fetch(`${this.baseUrl}/api/auth/google`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: "google-test@gmail.com" }),
-      });
-      const data = await res.json();
-      if (res.status !== 400 || !data.error?.includes("Google Sign-In is currently in progress")) {
-        throw new Error(`Expected notice about email authentication, got: ${JSON.stringify(data)}`);
-      }
-      return { noticeReturned: true, message: data.error };
-    });
+    await this.runStep(
+      "Auth",
+      "POST /api/auth/google advises user to use email authentication",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/auth/google`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: "google-test@gmail.com" }),
+        });
+        const data = await res.json();
+        if (
+          res.status !== 400 ||
+          !data.error?.includes("Google Sign-In is currently in progress")
+        ) {
+          throw new Error(
+            `Expected notice about email authentication, got: ${JSON.stringify(data)}`,
+          );
+        }
+        return { noticeReturned: true, message: data.error };
+      },
+    );
   }
 
   // =========================================================================
@@ -329,60 +354,73 @@ export class VesperValidatorAgent {
   async testDesktopLicenseGate() {
     this.logHeader("SUITE 5: Desktop Software Activation Gate (Antigravity-Style)");
 
-    await this.runStep("Licensing", "POST /api/license/verify validates genuine active license", async () => {
-      if (!this.activeUser?.licenseKey) {
-        throw new Error("No active license key available from previous test step");
-      }
-      const res = await fetch(`${this.baseUrl}/api/license/verify`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          licenseKey: this.activeUser.licenseKey,
-          deviceId: "AGENT-E2E-RUNNER-VM01",
-          appVersion: "1.0.0",
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      const data = await res.json();
-      if (!data.valid) throw new Error("Expected valid: true for activated license");
-      if (data.status !== "active") throw new Error(`Expected status: 'active', got: ${data.status}`);
-      if (typeof data.quota?.remainingMinutes !== "number") {
-        throw new Error("Missing quota information in verification response");
-      }
-      return {
-        valid: data.valid,
-        status: data.status,
-        remainingMinutes: data.quota.remainingMinutes,
-      };
-    });
+    await this.runStep(
+      "Licensing",
+      "POST /api/license/verify validates genuine active license",
+      async () => {
+        if (!this.activeUser?.licenseKey) {
+          throw new Error("No active license key available from previous test step");
+        }
+        const res = await fetch(`${this.baseUrl}/api/license/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            licenseKey: this.activeUser.licenseKey,
+            deviceId: "AGENT-E2E-RUNNER-VM01",
+            appVersion: "1.0.0",
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        const data = await res.json();
+        if (!data.valid) throw new Error("Expected valid: true for activated license");
+        if (data.status !== "active")
+          throw new Error(`Expected status: 'active', got: ${data.status}`);
+        if (typeof data.quota?.remainingMinutes !== "number") {
+          throw new Error("Missing quota information in verification response");
+        }
+        return {
+          valid: data.valid,
+          status: data.status,
+          remainingMinutes: data.quota.remainingMinutes,
+        };
+      },
+    );
 
-    await this.runStep("Licensing", "POST /api/license/verify rejects corrupted/fake license key", async () => {
-      const res = await fetch(`${this.baseUrl}/api/license/verify`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          licenseKey: "VESPER-FAKE-0000-INVALID",
-          deviceId: "AGENT-E2E-RUNNER-VM01",
-        }),
-      });
-      const data = await res.json();
-      if (data.valid === true) {
-        throw new Error("Corrupted license key was unexpectedly accepted!");
-      }
-      return { rejected: true, message: data.error || data.reason };
-    });
+    await this.runStep(
+      "Licensing",
+      "POST /api/license/verify rejects corrupted/fake license key",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/license/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            licenseKey: "VESPER-FAKE-0000-INVALID",
+            deviceId: "AGENT-E2E-RUNNER-VM01",
+          }),
+        });
+        const data = await res.json();
+        if (data.valid === true) {
+          throw new Error("Corrupted license key was unexpectedly accepted!");
+        }
+        return { rejected: true, message: data.error || data.reason };
+      },
+    );
 
-    await this.runStep("Licensing", "POST /api/license/verify handles empty payload gracefully (400)", async () => {
-      const res = await fetch(`${this.baseUrl}/api/license/verify`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      if (res.status !== 400) {
-        throw new Error(`Expected HTTP 400 Bad Request, got HTTP ${res.status}`);
-      }
-      return { status: 400, handledCorrectly: true };
-    });
+    await this.runStep(
+      "Licensing",
+      "POST /api/license/verify handles empty payload gracefully (400)",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/license/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        if (res.status !== 400) {
+          throw new Error(`Expected HTTP 400 Bad Request, got HTTP ${res.status}`);
+        }
+        return { status: 400, handledCorrectly: true };
+      },
+    );
   }
 
   // =========================================================================
@@ -391,57 +429,69 @@ export class VesperValidatorAgent {
   async testCrmPipeline() {
     this.logHeader("SUITE 6: CRM Pipeline & Enterprise Deal Management");
 
-    await this.runStep("CRM", "GET /api/crm/stats returns pipeline totals and conversion rates", async () => {
-      const res = await fetch(`${this.baseUrl}/api/crm/stats`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const stats = await res.json();
-      if (typeof stats.totalLeads !== "number" || typeof stats.totalPipelineValue !== "number") {
-        throw new Error("CRM stats payload missing totalLeads or totalPipelineValue");
-      }
-      return {
-        totalLeads: stats.totalLeads,
-        totalPipelineValue: stats.totalPipelineValue,
-        conversionRate: stats.conversionRate,
-      };
-    });
+    await this.runStep(
+      "CRM",
+      "GET /api/crm/stats returns pipeline totals and conversion rates",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/crm/stats`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const stats = await res.json();
+        if (typeof stats.totalLeads !== "number" || typeof stats.totalPipelineValue !== "number") {
+          throw new Error("CRM stats payload missing totalLeads or totalPipelineValue");
+        }
+        return {
+          totalLeads: stats.totalLeads,
+          totalPipelineValue: stats.totalPipelineValue,
+          conversionRate: stats.conversionRate,
+        };
+      },
+    );
 
-    await this.runStep("CRM", "POST /api/crm/leads creates enterprise deal with Mongo persistence", async () => {
-      const newLead = {
-        name: "Devin Chen",
-        email: `devin.${Date.now()}@quantumscale.io`,
-        company: "QuantumScale Systems",
-        useCase: "Power Engineering Voice Dictation",
-        platforms: ["Windows 11", "Cursor"],
-        dealValue: 4800,
-        status: "New Lead",
-      };
+    await this.runStep(
+      "CRM",
+      "POST /api/crm/leads creates enterprise deal with Mongo persistence",
+      async () => {
+        const newLead = {
+          name: "Devin Chen",
+          email: `devin.${Date.now()}@quantumscale.io`,
+          company: "QuantumScale Systems",
+          useCase: "Power Engineering Voice Dictation",
+          platforms: ["Windows 11", "Cursor"],
+          dealValue: 4800,
+          status: "New Lead",
+        };
 
-      const res = await fetch(`${this.baseUrl}/api/crm/leads`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newLead),
-      });
-      if (res.status !== 201) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      const data = await res.json();
-      if (!data.lead?.id) throw new Error("Created lead missing unique ID");
-      this.activeLeadId = data.lead.id;
-      return { leadId: data.lead.id, company: data.lead.company, dealValue: data.lead.dealValue };
-    });
+        const res = await fetch(`${this.baseUrl}/api/crm/leads`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newLead),
+        });
+        if (res.status !== 201) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        const data = await res.json();
+        if (!data.lead?.id) throw new Error("Created lead missing unique ID");
+        this.activeLeadId = data.lead.id;
+        return { leadId: data.lead.id, company: data.lead.company, dealValue: data.lead.dealValue };
+      },
+    );
 
-    await this.runStep("CRM", "PATCH /api/crm/leads/:id updates lead stage to 'Qualified'", async () => {
-      if (!this.activeLeadId) throw new Error("No active lead ID to update");
-      const res = await fetch(`${this.baseUrl}/api/crm/leads/${this.activeLeadId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "Qualified", notes: "Verified engineering team lead" }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      const data = await res.json();
-      if (data.lead?.status !== "Qualified") {
-        throw new Error(`Expected status 'Qualified', got '${data.lead?.status}'`);
-      }
-      return { leadId: this.activeLeadId, updatedStatus: data.lead.status };
-    });
+    await this.runStep(
+      "CRM",
+      "PATCH /api/crm/leads/:id updates lead stage to 'Qualified'",
+      async () => {
+        if (!this.activeLeadId) throw new Error("No active lead ID to update");
+        const res = await fetch(`${this.baseUrl}/api/crm/leads/${this.activeLeadId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "Qualified", notes: "Verified engineering team lead" }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        const data = await res.json();
+        if (data.lead?.status !== "Qualified") {
+          throw new Error(`Expected status 'Qualified', got '${data.lead?.status}'`);
+        }
+        return { leadId: this.activeLeadId, updatedStatus: data.lead.status };
+      },
+    );
   }
 
   // =========================================================================
@@ -450,56 +500,72 @@ export class VesperValidatorAgent {
   async testFeedbackAndTelemetry() {
     this.logHeader("SUITE 7: Visitor Feedback & Platform Telemetry");
 
-    await this.runStep("Telemetry", "POST /api/feedback submits 5-star operator rating", async () => {
-      const res = await fetch(`${this.baseUrl}/api/feedback`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "Dr. Elena Rostova",
-          email: "elena@synapse.ai",
-          rating: 5,
-          category: "Accuracy",
-          message: "The sub-180ms latency in Cursor Composer is revolutionary.",
-        }),
-      });
-      if (res.status !== 201 && res.status !== 200) {
-        throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      }
-      return { submitted: true, rating: 5 };
-    });
+    await this.runStep(
+      "Telemetry",
+      "POST /api/feedback submits 5-star operator rating",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/feedback`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: "Dr. Elena Rostova",
+            email: "elena@synapse.ai",
+            rating: 5,
+            category: "Accuracy",
+            message: "The sub-180ms latency in Cursor Composer is revolutionary.",
+          }),
+        });
+        if (res.status !== 201 && res.status !== 200) {
+          throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        }
+        return { submitted: true, rating: 5 };
+      },
+    );
 
-    await this.runStep("Telemetry", "POST /api/telemetry logs client interaction telemetry", async () => {
-      const res = await fetch(`${this.baseUrl}/api/telemetry`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventType: "SIMULATOR_MIC_TEST_PULSE",
-          payload: { samplingRate: 16000, durationMs: 450 },
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      return { success: true };
-    });
+    await this.runStep(
+      "Telemetry",
+      "POST /api/telemetry logs client interaction telemetry",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/telemetry`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            eventType: "SIMULATOR_MIC_TEST_PULSE",
+            payload: { samplingRate: 16000, durationMs: 450 },
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        return { success: true };
+      },
+    );
 
-    await this.runStep("Telemetry", "POST /api/telemetry/tokens records prompt and completion token burn", async () => {
-      const res = await fetch(`${this.baseUrl}/api/telemetry/tokens`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: this.activeUser?.id,
-          promptTokens: 120,
-          completionTokens: 45,
-          totalTokens: 165,
-          model: "llama-3.3-70b-versatile",
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      const data = await res.json();
-      if (!data.success || typeof data.tokenQuota?.usedTokens !== "number") {
-        throw new Error("Token telemetry response missing tokenQuota fields");
-      }
-      return { success: true, tokensRecorded: data.recorded, usedTokens: data.tokenQuota.usedTokens };
-    });
+    await this.runStep(
+      "Telemetry",
+      "POST /api/telemetry/tokens records prompt and completion token burn",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/telemetry/tokens`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: this.activeUser?.id,
+            promptTokens: 120,
+            completionTokens: 45,
+            totalTokens: 165,
+            model: "llama-3.3-70b-versatile",
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        const data = await res.json();
+        if (!data.success || typeof data.tokenQuota?.usedTokens !== "number") {
+          throw new Error("Token telemetry response missing tokenQuota fields");
+        }
+        return {
+          success: true,
+          tokensRecorded: data.recorded,
+          usedTokens: data.tokenQuota.usedTokens,
+        };
+      },
+    );
   }
 
   // =========================================================================
@@ -510,79 +576,99 @@ export class VesperValidatorAgent {
 
     let allUsers = [];
 
-    await this.runStep("Admin", "GET /api/admin/users retrieves user directory with licenses", async () => {
-      const res = await fetch(`${this.baseUrl}/api/admin/users`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      const data = await res.json();
-      if (!Array.isArray(data.users)) throw new Error("Response users is not an array");
-      allUsers = data.users;
-      return { count: data.users.length };
-    });
+    await this.runStep(
+      "Admin",
+      "GET /api/admin/users retrieves user directory with licenses",
+      async () => {
+        const res = await fetch(`${this.baseUrl}/api/admin/users`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        const data = await res.json();
+        if (!Array.isArray(data.users)) throw new Error("Response users is not an array");
+        allUsers = data.users;
+        return { count: data.users.length };
+      },
+    );
 
     const targetUser = allUsers.find((u) => u.email === this.activeUser?.email) || allUsers[0];
 
     if (targetUser) {
-      await this.runStep("Admin", `PATCH /api/admin/users/:id revokes software license`, async () => {
-        const res = await fetch(`${this.baseUrl}/api/admin/users/${targetUser.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ licenseActive: false }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-        const data = await res.json();
-        if (data.user?.licenseActive !== false) {
-          throw new Error("Failed to deactivate software license");
-        }
-        return { userId: targetUser.id, licenseActive: false };
-      });
+      await this.runStep(
+        "Admin",
+        `PATCH /api/admin/users/:id revokes software license`,
+        async () => {
+          const res = await fetch(`${this.baseUrl}/api/admin/users/${targetUser.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ licenseActive: false }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+          const data = await res.json();
+          if (data.user?.licenseActive !== false) {
+            throw new Error("Failed to deactivate software license");
+          }
+          return { userId: targetUser.id, licenseActive: false };
+        },
+      );
 
-      await this.runStep("Admin", "Verification gate confirms revoked license is rejected", async () => {
-        const res = await fetch(`${this.baseUrl}/api/license/verify`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ licenseKey: targetUser.licenseKey }),
-        });
-        const data = await res.json();
-        if (data.valid === true) {
-          throw new Error("Revoked license was accepted by license gate!");
-        }
-        return { rejectedCorrectly: true, status: data.status };
-      });
+      await this.runStep(
+        "Admin",
+        "Verification gate confirms revoked license is rejected",
+        async () => {
+          const res = await fetch(`${this.baseUrl}/api/license/verify`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ licenseKey: targetUser.licenseKey }),
+          });
+          const data = await res.json();
+          if (data.valid === true) {
+            throw new Error("Revoked license was accepted by license gate!");
+          }
+          return { rejectedCorrectly: true, status: data.status };
+        },
+      );
 
-      await this.runStep("Admin", `PATCH /api/admin/users/:id re-activates license & promotes to Enterprise`, async () => {
-        const res = await fetch(`${this.baseUrl}/api/admin/users/${targetUser.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ licenseActive: true, tier: "enterprise" }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-        const data = await res.json();
-        if (data.user?.licenseActive !== true || data.user?.tier !== "enterprise") {
-          throw new Error("Failed to reactivate or update tier to enterprise");
-        }
-        return { userId: targetUser.id, licenseActive: true, tier: "enterprise" };
-      });
+      await this.runStep(
+        "Admin",
+        `PATCH /api/admin/users/:id re-activates license & promotes to Enterprise`,
+        async () => {
+          const res = await fetch(`${this.baseUrl}/api/admin/users/${targetUser.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ licenseActive: true, tier: "enterprise" }),
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+          const data = await res.json();
+          if (data.user?.licenseActive !== true || data.user?.tier !== "enterprise") {
+            throw new Error("Failed to reactivate or update tier to enterprise");
+          }
+          return { userId: targetUser.id, licenseActive: true, tier: "enterprise" };
+        },
+      );
     }
 
-    await this.runStep("Admin", "POST /api/admin/invite dispatches enterprise invitation with Nodemailer", async () => {
-      const inviteEmail = `invited.engineer.${Date.now()}@vesper.ai`;
-      const res = await fetch(`${this.baseUrl}/api/admin/invite`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: inviteEmail,
-          name: "Sarah Lin",
-          tier: "enterprise",
-        }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || "Failed to dispatch team invitation");
-      if (!data.licenseKey?.startsWith("VESPER-")) {
-        throw new Error(`Invalid license key generated for invitee: ${data.licenseKey}`);
-      }
-      return { inviteEmail, licenseKey: data.licenseKey, tier: "enterprise" };
-    });
+    await this.runStep(
+      "Admin",
+      "POST /api/admin/invite dispatches enterprise invitation with Nodemailer",
+      async () => {
+        const inviteEmail = `invited.engineer.${Date.now()}@vesper.ai`;
+        const res = await fetch(`${this.baseUrl}/api/admin/invite`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: inviteEmail,
+            name: "Sarah Lin",
+            tier: "enterprise",
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || "Failed to dispatch team invitation");
+        if (!data.licenseKey?.startsWith("VESPER-")) {
+          throw new Error(`Invalid license key generated for invitee: ${data.licenseKey}`);
+        }
+        return { inviteEmail, licenseKey: data.licenseKey, tier: "enterprise" };
+      },
+    );
   }
 
   // =========================================================================
@@ -653,8 +739,12 @@ export class VesperValidatorAgent {
   // EXECUTE ALL SUITES & GENERATE AUDIT REPORT
   // =========================================================================
   async execute() {
-    console.log(`\n${colors.bold}${colors.emeraldBg}  VESPER AUTONOMOUS VALIDATION & TESTING AGENT  ${colors.reset}`);
-    console.log(`${colors.dim}Target Host: ${this.baseUrl} | Execution Mode: Autonomous Full E2E${colors.reset}`);
+    console.log(
+      `\n${colors.bold}${colors.emeraldBg}  VESPER AUTONOMOUS VALIDATION & TESTING AGENT  ${colors.reset}`,
+    );
+    console.log(
+      `${colors.dim}Target Host: ${this.baseUrl} | Execution Mode: Autonomous Full E2E${colors.reset}`,
+    );
 
     await this.testSystemHealth();
     await this.testRouteAvailability();
@@ -678,19 +768,32 @@ export class VesperValidatorAgent {
   }
 
   printSummary() {
-    console.log(`\n${colors.bold}${colors.emerald}════════════════════════════════════════════════════════════════════════════════${colors.reset}`);
+    console.log(
+      `\n${colors.bold}${colors.emerald}════════════════════════════════════════════════════════════════════════════════${colors.reset}`,
+    );
     console.log(`${colors.bold}  FINAL VALIDATION AUDIT SUMMARY${colors.reset}`);
-    console.log(`${colors.dim}${colors.titanium}────────────────────────────────────────────────────────────────────────────────${colors.reset}`);
+    console.log(
+      `${colors.dim}${colors.titanium}────────────────────────────────────────────────────────────────────────────────${colors.reset}`,
+    );
 
-    const passRate = Math.round((this.stats.passed / (this.stats.passed + this.stats.failed)) * 100) || 0;
+    const passRate =
+      Math.round((this.stats.passed / (this.stats.passed + this.stats.failed)) * 100) || 0;
     const passColor = passRate === 100 ? colors.emerald : colors.amber;
 
     console.log(`  Total Tests Run:  ${colors.bold}${this.results.length}${colors.reset}`);
-    console.log(`  Passed Tests:    ${colors.bold}${colors.emerald}${this.stats.passed} ✔${colors.reset}`);
-    console.log(`  Failed Tests:    ${colors.bold}${this.stats.failed > 0 ? colors.red : colors.titanium}${this.stats.failed} ✖${colors.reset}`);
+    console.log(
+      `  Passed Tests:    ${colors.bold}${colors.emerald}${this.stats.passed} ✔${colors.reset}`,
+    );
+    console.log(
+      `  Failed Tests:    ${colors.bold}${this.stats.failed > 0 ? colors.red : colors.titanium}${this.stats.failed} ✖${colors.reset}`,
+    );
     console.log(`  Pass Rate:       ${colors.bold}${passColor}${passRate}%${colors.reset}`);
-    console.log(`  Total Time:      ${colors.bold}${colors.cyan}${this.stats.totalDurationMs}ms${colors.reset}`);
-    console.log(`${colors.bold}${colors.emerald}════════════════════════════════════════════════════════════════════════════════${colors.reset}\n`);
+    console.log(
+      `  Total Time:      ${colors.bold}${colors.cyan}${this.stats.totalDurationMs}ms${colors.reset}`,
+    );
+    console.log(
+      `${colors.bold}${colors.emerald}════════════════════════════════════════════════════════════════════════════════${colors.reset}\n`,
+    );
   }
 
   saveReports() {
@@ -712,8 +815,8 @@ export class VesperValidatorAgent {
             tests: this.results,
           },
           null,
-          2
-        )
+          2,
+        ),
       );
 
       // 2. Markdown Report

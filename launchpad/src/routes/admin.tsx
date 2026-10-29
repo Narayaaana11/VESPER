@@ -1,4 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+function getAdminHeaders(): Record<string, string> {
+  if (typeof localStorage === 'undefined') return {};
+  const token = localStorage.getItem('vesper_auth_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect, useMemo, type FormEvent } from "react";
 import {
   Users,
@@ -52,6 +58,7 @@ export interface AdminUser {
   licenseKey: string | null;
   licenseActive: boolean;
   usageQuota: number;
+  tokenQuota?: { monthlyAllowance: number; usedTokens: number; promptTokens: number; completionTokens: number; periodReset: string };
   createdAt: string;
 }
 
@@ -81,7 +88,7 @@ const ALL_STAGES = [
 
 type LeadStage = (typeof ALL_STAGES)[number];
 
-function getStageBadgeClass(stage: string): string {
+function getStageBadgeClass(stage?: string): string {
   switch (stage) {
     case "Closed Won":
       return "border-emerald/40 bg-emerald/10 text-emerald";
@@ -136,7 +143,9 @@ function AdminPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [userSearchQuery, setUserSearchQuery] = useState("");
-  const [userFilter, setUserFilter] = useState<"all" | "verified" | "pending" | "activeLicense">("all");
+  const [userFilter, setUserFilter] = useState<"all" | "verified" | "pending" | "activeLicense">(
+    "all",
+  );
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [inviteForm, setInviteForm] = useState({
     name: "",
@@ -186,7 +195,7 @@ function AdminPage() {
   const loadUsers = async (isBackground = false) => {
     if (!isBackground) setUsersLoading(true);
     try {
-      const res = await fetch("/api/admin/users");
+      const res = await fetch("/api/admin/users", { headers: getAdminHeaders() });
       const data = await res.json();
       if (Array.isArray(data.users)) {
         setUsers(data.users);
@@ -232,12 +241,12 @@ function AdminPage() {
       const data = await res.json();
       if (data.success) {
         setUsers((prev) =>
-          prev.map((u) => (u.id === userId ? { ...u, isVerified: !currentStatus } : u))
+          prev.map((u) => (u.id === userId ? { ...u, isVerified: !currentStatus } : u)),
         );
         toast.success(
           !currentStatus
             ? "User email manually verified and accepted."
-            : "User set to unverified status."
+            : "User set to unverified status.",
         );
       } else {
         toast.error(data.error || "Failed to update verification.");
@@ -257,10 +266,10 @@ function AdminPage() {
       const data = await res.json();
       if (data.success) {
         setUsers((prev) =>
-          prev.map((u) => (u.id === userId ? { ...u, licenseActive: !currentStatus } : u))
+          prev.map((u) => (u.id === userId ? { ...u, licenseActive: !currentStatus } : u)),
         );
         toast.success(
-          !currentStatus ? "Desktop license key activated." : "Desktop license key revoked."
+          !currentStatus ? "Desktop license key activated." : "Desktop license key revoked.",
         );
       } else {
         toast.error(data.error || "Failed to toggle license.");
@@ -279,9 +288,7 @@ function AdminPage() {
       });
       const data = await res.json();
       if (data.success) {
-        setUsers((prev) =>
-          prev.map((u) => (u.id === userId ? { ...u, tier: newTier } : u))
-        );
+        setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, tier: newTier } : u)));
         toast.success(`User upgraded to ${newTier.toUpperCase()} tier.`);
       } else {
         toast.error(data.error || "Failed to change tier.");
@@ -310,7 +317,7 @@ function AdminPage() {
       const data = await res.json();
       if (data.success) {
         toast.success(
-          `User invited! Verification and software license key dispatched to ${inviteForm.email}.`
+          `User invited! Verification and software license key dispatched to ${inviteForm.email}.`,
         );
         setIsInviteModalOpen(false);
         setInviteForm({ name: "", email: "", tier: "pro" });
@@ -338,7 +345,10 @@ function AdminPage() {
     const pending = total - verified;
     const totalTokensBurned = users.reduce((acc, u) => acc + (u.tokenQuota?.usedTokens || 0), 0);
     const totalPromptTokens = users.reduce((acc, u) => acc + (u.tokenQuota?.promptTokens || 0), 0);
-    const totalCompletionTokens = users.reduce((acc, u) => acc + (u.tokenQuota?.completionTokens || 0), 0);
+    const totalCompletionTokens = users.reduce(
+      (acc, u) => acc + (u.tokenQuota?.completionTokens || 0),
+      0,
+    );
     return {
       total,
       verified,
@@ -484,7 +494,7 @@ function AdminPage() {
       const matchesQuery =
         l.name.toLowerCase().includes(query) ||
         l.email.toLowerCase().includes(query) ||
-        l.company.toLowerCase().includes(query) ||
+        (l.company || "").toLowerCase().includes(query) ||
         (l.useCase && l.useCase.toLowerCase().includes(query)) ||
         (l.notes && l.notes.toLowerCase().includes(query));
       return matchesStage && matchesQuery;
@@ -604,7 +614,9 @@ function AdminPage() {
             <div className="h-4 w-px bg-titanium-border" />
 
             <div className="flex items-center gap-2.5">
-              <span className="font-mono text-sm font-bold tracking-[0.2em] text-stark">VESPER</span>
+              <span className="font-mono text-sm font-bold tracking-[0.2em] text-stark">
+                VESPER
+              </span>
               <span className="flex items-center gap-1.5 rounded-md border border-emerald/40 bg-emerald/10 px-2 py-0.5 font-mono text-[10px] text-emerald">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald animate-pulse" />
                 <span>ADMIN CONSOLE</span>
@@ -688,7 +700,6 @@ function AdminPage() {
               </button>
             )}
 
-
             <div className="h-4 w-px bg-titanium-border" />
 
             <div className="flex items-center gap-2">
@@ -756,7 +767,6 @@ function AdminPage() {
             <span>Infrastructure Telemetry</span>
             <span className="h-2 w-2 rounded-full bg-emerald animate-pulse" />
           </button>
-
         </div>
       </div>
 
@@ -801,7 +811,9 @@ function AdminPage() {
               {/* Card 3: Active Desktop Licenses */}
               <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
                 <div className="flex items-center justify-between text-titanium-silver">
-                  <span className="font-mono text-xs uppercase tracking-wider">Active Workstations</span>
+                  <span className="font-mono text-xs uppercase tracking-wider">
+                    Active Workstations
+                  </span>
                   <Key className="h-4 w-4 text-cyan-400" />
                 </div>
                 <div className="mt-3 font-mono text-2xl font-bold text-cyan-400">
@@ -822,14 +834,17 @@ function AdminPage() {
                   {userStats.totalTokensBurned.toLocaleString()}
                 </div>
                 <div className="mt-1 font-mono text-[11px] text-titanium-silver">
-                  P: {userStats.totalPromptTokens.toLocaleString()} | C: {userStats.totalCompletionTokens.toLocaleString()}
+                  P: {userStats.totalPromptTokens.toLocaleString()} | C:{" "}
+                  {userStats.totalCompletionTokens.toLocaleString()}
                 </div>
               </div>
 
               {/* Card 5: Pro / Enterprise Tiers */}
               <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
                 <div className="flex items-center justify-between text-titanium-silver">
-                  <span className="font-mono text-xs uppercase tracking-wider">Paid Subscribers</span>
+                  <span className="font-mono text-xs uppercase tracking-wider">
+                    Paid Subscribers
+                  </span>
                   <Award className="h-4 w-4 text-purple-400" />
                 </div>
                 <div className="mt-3 font-mono text-2xl font-bold text-stark">
@@ -936,7 +951,9 @@ function AdminPage() {
                     {filteredUsers.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="px-5 py-12 text-center text-titanium-silver">
-                          {usersLoading ? "Loading user accounts..." : "No users match the search filters."}
+                          {usersLoading
+                            ? "Loading user accounts..."
+                            : "No users match the search filters."}
                         </td>
                       </tr>
                     ) : (
@@ -949,8 +966,12 @@ function AdminPage() {
                                 {u.name ? u.name.charAt(0).toUpperCase() : "U"}
                               </div>
                               <div>
-                                <div className="font-semibold text-stark">{u.name || "Anonymous User"}</div>
-                                <div className="font-mono text-[11px] text-titanium-silver">{u.email}</div>
+                                <div className="font-semibold text-stark">
+                                  {u.name || "Anonymous User"}
+                                </div>
+                                <div className="font-mono text-[11px] text-titanium-silver">
+                                  {u.email}
+                                </div>
                               </div>
                             </div>
                           </td>
@@ -1027,7 +1048,9 @@ function AdminPage() {
                                 </button>
                               </div>
                             ) : (
-                              <span className="font-mono text-[11px] text-titanium-silver">No key issued</span>
+                              <span className="font-mono text-[11px] text-titanium-silver">
+                                No key issued
+                              </span>
                             )}
                           </td>
 
@@ -1038,7 +1061,7 @@ function AdminPage() {
                               onChange={(e) =>
                                 handleChangeTier(
                                   u.id,
-                                  e.target.value as "free" | "pro" | "enterprise"
+                                  e.target.value as "free" | "pro" | "enterprise",
                                 )
                               }
                               className="rounded-lg border border-titanium-border bg-titanium-elevated px-2.5 py-1 font-mono text-xs text-stark focus:border-emerald focus:outline-none"
@@ -1056,7 +1079,8 @@ function AdminPage() {
                               <span>{(u.tokenQuota?.usedTokens || 0).toLocaleString()}</span>
                             </div>
                             <div className="font-mono text-[10px] text-titanium-silver">
-                              P: {(u.tokenQuota?.promptTokens || 0).toLocaleString()} | C: {(u.tokenQuota?.completionTokens || 0).toLocaleString()}
+                              P: {(u.tokenQuota?.promptTokens || 0).toLocaleString()} | C:{" "}
+                              {(u.tokenQuota?.completionTokens || 0).toLocaleString()}
                             </div>
                           </td>
 
@@ -1102,404 +1126,418 @@ function AdminPage() {
           <>
             {/* Metric Cards Row */}
             <section className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {/* Card 1: Total Leads */}
-          <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
-            <div className="flex items-center justify-between text-titanium-silver">
-              <span className="font-mono text-xs uppercase tracking-wider">Total Leads</span>
-              <Users className="h-4 w-4 text-titanium-silver" />
-            </div>
-            <div className="mt-3 font-mono text-2xl font-bold text-stark">
-              {stats ? stats.totalLeads : leads.length}
-            </div>
-            <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-emerald">
-              <TrendingUp className="h-3 w-3" />
-              <span>+14% this week</span>
-            </div>
-          </div>
-
-          {/* Card 2: Pipeline Value */}
-          <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
-            <div className="flex items-center justify-between text-titanium-silver">
-              <span className="font-mono text-xs uppercase tracking-wider">Pipeline Value</span>
-              <DollarSign className="h-4 w-4 text-emerald" />
-            </div>
-            <div className="mt-3 font-mono text-2xl font-bold text-stark">
-              ${(stats?.totalPipelineValue ?? stats?.pipelineValue ?? 0).toLocaleString()}
-            </div>
-            <div className="mt-1 font-mono text-[11px] text-titanium-silver">
-              ARR expansion projection
-            </div>
-          </div>
-
-          {/* Card 3: Win Rate / Conversion */}
-          <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
-            <div className="flex items-center justify-between text-titanium-silver">
-              <span className="font-mono text-xs uppercase tracking-wider">Win Rate</span>
-              <Award className="h-4 w-4 text-amber-400" />
-            </div>
-            <div className="mt-3 font-mono text-2xl font-bold text-stark">
-              {stats ? `${stats.conversionRate ?? 0}%` : "0%"}
-            </div>
-            <div className="mt-1 font-mono text-[11px] text-titanium-silver">
-              Trial to paid velocity
-            </div>
-          </div>
-
-          {/* Card 4: Qualified Leads */}
-          <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
-            <div className="flex items-center justify-between text-titanium-silver">
-              <span className="font-mono text-xs uppercase tracking-wider">Qualified Leads</span>
-              <CheckCircle className="h-4 w-4 text-cyan-400" />
-            </div>
-            <div className="mt-3 font-mono text-2xl font-bold text-stark">
-              {stats ? (stats.qualifiedLeads ?? stats.leadsByStatus?.["Qualified"] ?? 0) : 0}
-            </div>
-            <div className="mt-1 font-mono text-[11px] text-cyan-400">High intent builders</div>
-          </div>
-
-          {/* Card 5: Pro Trials */}
-          <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
-            <div className="flex items-center justify-between text-titanium-silver">
-              <span className="font-mono text-xs uppercase tracking-wider">Active Pro Trials</span>
-              <Clock className="h-4 w-4 text-amber-400" />
-            </div>
-            <div className="mt-3 font-mono text-2xl font-bold text-stark">
-              {stats ? (stats.activeTrials ?? stats.proTrials ?? stats.leadsByStatus?.["Pro Trial"] ?? 0) : 0}
-            </div>
-            <div className="mt-1 font-mono text-[11px] text-amber-400">In-app activation</div>
-          </div>
-        </section>
-
-        {/* Pipeline Stage Visual Breakdown */}
-        <section className="mb-8 rounded-xl border border-titanium-border bg-titanium p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-mono text-xs uppercase tracking-wider text-titanium-silver">
-              Pipeline Funnel Velocity
-            </h2>
-          </div>
-
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-titanium-elevated">
-            {ALL_STAGES.map((stg) => {
-              const count = stageCounts[stg] || 0;
-              const pct = leads.length > 0 ? (count / leads.length) * 100 : 0;
-              if (pct === 0) return null;
-              let bg = "bg-titanium-silver";
-              if (stg === "Closed Won") bg = "bg-emerald";
-              if (stg === "Enterprise Pilot") bg = "bg-purple-500";
-              if (stg === "Pro Trial") bg = "bg-amber-500";
-              if (stg === "Qualified") bg = "bg-cyan-500";
-              if (stg === "Contacted") bg = "bg-blue-500";
-              if (stg === "Lost") bg = "bg-zinc-700";
-
-              return (
-                <div
-                  key={stg}
-                  style={{ width: `${pct}%` }}
-                  className={`${bg} transition-all duration-300`}
-                  title={`${stg}: ${count} leads (${pct.toFixed(0)}%)`}
-                />
-              );
-            })}
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-4 pt-1 font-mono text-[11px]">
-            {ALL_STAGES.map((stg) => {
-              const count = stageCounts[stg] || 0;
-              return (
-                <button
-                  key={stg}
-                  type="button"
-                  onClick={() => setSelectedStage(selectedStage === stg ? "All" : stg)}
-                  className={`flex items-center gap-1.5 transition-colors ${
-                    selectedStage === stg
-                      ? "text-stark font-semibold"
-                      : "text-titanium-silver hover:text-stark"
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      stg === "Closed Won"
-                        ? "bg-emerald"
-                        : stg === "Enterprise Pilot"
-                          ? "bg-purple-500"
-                          : stg === "Pro Trial"
-                            ? "bg-amber-500"
-                            : stg === "Qualified"
-                              ? "bg-cyan-500"
-                              : stg === "Contacted"
-                                ? "bg-blue-500"
-                                : stg === "Lost"
-                                  ? "bg-zinc-700"
-                                  : "bg-titanium-silver"
-                    }`}
-                  />
-                  <span>
-                    {stg} ({count})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Filter and Search Bar */}
-        <section className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {/* Search box */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-titanium-silver" />
-            <input
-              type="text"
-              placeholder="Search leads by name, email, company, notes..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-titanium-border bg-titanium pl-10 pr-4 py-2 text-xs text-stark placeholder-titanium-silver focus:border-emerald focus:outline-none"
-            />
-          </div>
-
-          {/* Stage pills & View toggles */}
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={selectedStage}
-              onChange={(e) => setSelectedStage(e.target.value)}
-              className="rounded-xl border border-titanium-border bg-titanium px-3 py-2 font-mono text-xs text-stark focus:border-emerald focus:outline-none"
-            >
-              <option value="All">All Stages ({leads.length})</option>
-              {ALL_STAGES.map((s) => (
-                <option key={s} value={s}>
-                  {s} ({stageCounts[s] || 0})
-                </option>
-              ))}
-            </select>
-
-            <div className="flex rounded-xl border border-titanium-border bg-titanium p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode("table")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-mono transition-colors ${
-                  viewMode === "table"
-                    ? "bg-titanium-elevated text-stark font-semibold"
-                    : "text-titanium-silver hover:text-stark"
-                }`}
-              >
-                Table
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("kanban")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-mono transition-colors ${
-                  viewMode === "kanban"
-                    ? "bg-titanium-elevated text-stark font-semibold"
-                    : "text-titanium-silver hover:text-stark"
-                }`}
-              >
-                Cards
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Lead Table View */}
-        {viewMode === "table" && (
-          <div className="overflow-hidden rounded-xl border border-titanium-border bg-titanium shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-titanium-border bg-titanium-elevated font-mono text-[11px] uppercase tracking-wider text-titanium-silver">
-                  <tr>
-                    <th className="px-5 py-3.5">Lead / Contact</th>
-                    <th className="px-4 py-3.5">Company & Role</th>
-                    <th className="px-4 py-3.5">Pipeline Stage</th>
-                    <th className="px-4 py-3.5">Deal Value</th>
-                    <th className="px-4 py-3.5">Score</th>
-                    <th className="px-4 py-3.5">Last Touch</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-titanium-border font-sans">
-                  {filteredLeads.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-5 py-12 text-center text-titanium-silver">
-                        No leads match the active search and stage criteria.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredLeads.map((lead) => (
-                      <tr key={lead.id} className="transition-colors hover:bg-titanium-elevated/60">
-                        {/* Contact */}
-                        <td className="px-5 py-3.5">
-                          <div className="font-semibold text-stark">{lead.name}</div>
-                          <div className="font-mono text-[11px] text-titanium-silver">
-                            {lead.email}
-                          </div>
-                        </td>
-
-                        {/* Company & Role */}
-                        <td className="px-4 py-3.5">
-                          <div className="text-stark font-medium">{lead.company}</div>
-                          <div className="text-[11px] text-titanium-silver truncate max-w-[180px]">
-                            {lead.useCase || "Developer Workstation"}
-                          </div>
-                        </td>
-
-                        {/* Stage Selector */}
-                        <td className="px-4 py-3.5">
-                          <select
-                            value={lead.stage}
-                            onChange={(e) => handleStageChange(lead.id, e.target.value)}
-                            className={`rounded-md border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors focus:outline-none ${getStageBadgeClass(
-                              lead.stage,
-                            )}`}
-                          >
-                            {ALL_STAGES.map((s) => (
-                              <option key={s} value={s} className="bg-titanium text-stark">
-                                {s}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-
-                        {/* Deal Value */}
-                        <td className="px-4 py-3.5 font-mono font-medium text-stark">
-                          ${(lead.dealValue ?? (lead as any).value ?? 0).toLocaleString()}
-                        </td>
-
-                        {/* Score */}
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                            <span
-                              className={`h-2 w-2 rounded-full ${
-                                lead.score >= 85
-                                  ? "bg-emerald"
-                                  : lead.score >= 70
-                                    ? "bg-amber-400"
-                                    : "bg-titanium-silver"
-                              }`}
-                            />
-                            <span>{lead.score}/100</span>
-                          </div>
-                        </td>
-
-                        {/* Last Touch */}
-                        <td className="px-4 py-3.5 font-mono text-[11px] text-titanium-silver whitespace-nowrap">
-                          {lead.lastContacted || lead.createdAt?.slice(0, 10)}
-                        </td>
-
-                        {/* Actions */}
-                        <td className="px-5 py-3.5 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveLead(lead);
-                                setIsDetailModalOpen(true);
-                              }}
-                              className="rounded-lg border border-titanium-border bg-titanium-elevated px-2.5 py-1 font-mono text-[11px] text-titanium-silver hover:text-stark hover:border-titanium-silver/40"
-                              title="Inspect lead details"
-                            >
-                              Details
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteLead(lead.id)}
-                              className="rounded-lg p-1 text-titanium-silver hover:text-rose-400"
-                              title="Delete lead"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* Lead Kanban / Cards View */}
-        {viewMode === "kanban" && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredLeads.map((lead) => (
-              <div
-                key={lead.id}
-                className="flex flex-col justify-between rounded-xl border border-titanium-border bg-titanium p-5 transition-all hover:border-titanium-border/80"
-              >
-                <div>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="font-semibold text-stark">{lead.name}</h3>
-                      <p className="font-mono text-xs text-titanium-silver">{lead.email}</p>
-                    </div>
-                    <span
-                      className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${getStageBadgeClass(
-                        lead.stage,
-                      )}`}
-                    >
-                      {lead.stage}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 flex flex-col gap-2 rounded-lg border border-titanium-border bg-titanium-elevated p-3 text-xs">
-                    <div className="flex justify-between">
-                      <span className="text-titanium-silver">Company:</span>
-                      <span className="font-medium text-stark">{lead.company}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-titanium-silver">Deal Value:</span>
-                      <span className="font-mono font-medium text-stark">
-                        ${(lead.dealValue ?? (lead as any).value ?? 0).toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-titanium-silver">Lead Score:</span>
-                      <span className="font-mono font-semibold text-emerald">{lead.score}/100</span>
-                    </div>
-                  </div>
-
-                  {lead.notes && (
-                    <p className="mt-3 line-clamp-2 text-xs text-titanium-silver italic">
-                      "{lead.notes}"
-                    </p>
-                  )}
+              {/* Card 1: Total Leads */}
+              <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
+                <div className="flex items-center justify-between text-titanium-silver">
+                  <span className="font-mono text-xs uppercase tracking-wider">Total Leads</span>
+                  <Users className="h-4 w-4 text-titanium-silver" />
                 </div>
-
-                <div className="mt-5 flex items-center justify-between pt-3 border-t border-titanium-border">
-                  <select
-                    value={lead.stage}
-                    onChange={(e) => handleStageChange(lead.id, e.target.value)}
-                    className="rounded-md border border-titanium-border bg-titanium px-2 py-1 font-mono text-[10px] text-stark focus:outline-none"
-                  >
-                    {ALL_STAGES.map((s) => (
-                      <option key={s} value={s}>
-                        Move: {s}
-                      </option>
-                    ))}
-                  </select>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveLead(lead);
-                        setIsDetailModalOpen(true);
-                      }}
-                      className="font-mono text-xs text-titanium-silver hover:text-stark"
-                    >
-                      Inspect
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteLead(lead.id)}
-                      className="text-titanium-silver hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                <div className="mt-3 font-mono text-2xl font-bold text-stark">
+                  {stats ? stats.totalLeads : leads.length}
+                </div>
+                <div className="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-emerald">
+                  <TrendingUp className="h-3 w-3" />
+                  <span>+14% this week</span>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
+
+              {/* Card 2: Pipeline Value */}
+              <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
+                <div className="flex items-center justify-between text-titanium-silver">
+                  <span className="font-mono text-xs uppercase tracking-wider">Pipeline Value</span>
+                  <DollarSign className="h-4 w-4 text-emerald" />
+                </div>
+                <div className="mt-3 font-mono text-2xl font-bold text-stark">
+                  ${(stats?.totalPipelineValue ?? stats?.pipelineValue ?? 0).toLocaleString()}
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-titanium-silver">
+                  ARR expansion projection
+                </div>
+              </div>
+
+              {/* Card 3: Win Rate / Conversion */}
+              <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
+                <div className="flex items-center justify-between text-titanium-silver">
+                  <span className="font-mono text-xs uppercase tracking-wider">Win Rate</span>
+                  <Award className="h-4 w-4 text-amber-400" />
+                </div>
+                <div className="mt-3 font-mono text-2xl font-bold text-stark">
+                  {stats ? `${stats.conversionRate ?? 0}%` : "0%"}
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-titanium-silver">
+                  Trial to paid velocity
+                </div>
+              </div>
+
+              {/* Card 4: Qualified Leads */}
+              <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
+                <div className="flex items-center justify-between text-titanium-silver">
+                  <span className="font-mono text-xs uppercase tracking-wider">
+                    Qualified Leads
+                  </span>
+                  <CheckCircle className="h-4 w-4 text-cyan-400" />
+                </div>
+                <div className="mt-3 font-mono text-2xl font-bold text-stark">
+                  {stats ? (stats.qualifiedLeads ?? stats.leadsByStatus?.["Qualified"] ?? 0) : 0}
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-cyan-400">High intent builders</div>
+              </div>
+
+              {/* Card 5: Pro Trials */}
+              <div className="rounded-xl border border-titanium-border bg-titanium p-5 shadow-sm transition-all hover:border-titanium-border/80">
+                <div className="flex items-center justify-between text-titanium-silver">
+                  <span className="font-mono text-xs uppercase tracking-wider">
+                    Active Pro Trials
+                  </span>
+                  <Clock className="h-4 w-4 text-amber-400" />
+                </div>
+                <div className="mt-3 font-mono text-2xl font-bold text-stark">
+                  {stats
+                    ? (stats.activeTrials ??
+                      stats.proTrials ??
+                      stats.leadsByStatus?.["Pro Trial"] ??
+                      0)
+                    : 0}
+                </div>
+                <div className="mt-1 font-mono text-[11px] text-amber-400">In-app activation</div>
+              </div>
+            </section>
+
+            {/* Pipeline Stage Visual Breakdown */}
+            <section className="mb-8 rounded-xl border border-titanium-border bg-titanium p-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-mono text-xs uppercase tracking-wider text-titanium-silver">
+                  Pipeline Funnel Velocity
+                </h2>
+              </div>
+
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-titanium-elevated">
+                {ALL_STAGES.map((stg) => {
+                  const count = stageCounts[stg] || 0;
+                  const pct = leads.length > 0 ? (count / leads.length) * 100 : 0;
+                  if (pct === 0) return null;
+                  let bg = "bg-titanium-silver";
+                  if (stg === "Closed Won") bg = "bg-emerald";
+                  if (stg === "Enterprise Pilot") bg = "bg-purple-500";
+                  if (stg === "Pro Trial") bg = "bg-amber-500";
+                  if (stg === "Qualified") bg = "bg-cyan-500";
+                  if (stg === "Contacted") bg = "bg-blue-500";
+                  if (stg === "Lost") bg = "bg-zinc-700";
+
+                  return (
+                    <div
+                      key={stg}
+                      style={{ width: `${pct}%` }}
+                      className={`${bg} transition-all duration-300`}
+                      title={`${stg}: ${count} leads (${pct.toFixed(0)}%)`}
+                    />
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-4 pt-1 font-mono text-[11px]">
+                {ALL_STAGES.map((stg) => {
+                  const count = stageCounts[stg] || 0;
+                  return (
+                    <button
+                      key={stg}
+                      type="button"
+                      onClick={() => setSelectedStage(selectedStage === stg ? "All" : stg)}
+                      className={`flex items-center gap-1.5 transition-colors ${
+                        selectedStage === stg
+                          ? "text-stark font-semibold"
+                          : "text-titanium-silver hover:text-stark"
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          stg === "Closed Won"
+                            ? "bg-emerald"
+                            : stg === "Enterprise Pilot"
+                              ? "bg-purple-500"
+                              : stg === "Pro Trial"
+                                ? "bg-amber-500"
+                                : stg === "Qualified"
+                                  ? "bg-cyan-500"
+                                  : stg === "Contacted"
+                                    ? "bg-blue-500"
+                                    : stg === "Lost"
+                                      ? "bg-zinc-700"
+                                      : "bg-titanium-silver"
+                        }`}
+                      />
+                      <span>
+                        {stg} ({count})
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Filter and Search Bar */}
+            <section className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              {/* Search box */}
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-titanium-silver" />
+                <input
+                  type="text"
+                  placeholder="Search leads by name, email, company, notes..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full rounded-xl border border-titanium-border bg-titanium pl-10 pr-4 py-2 text-xs text-stark placeholder-titanium-silver focus:border-emerald focus:outline-none"
+                />
+              </div>
+
+              {/* Stage pills & View toggles */}
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedStage}
+                  onChange={(e) => setSelectedStage(e.target.value)}
+                  className="rounded-xl border border-titanium-border bg-titanium px-3 py-2 font-mono text-xs text-stark focus:border-emerald focus:outline-none"
+                >
+                  <option value="All">All Stages ({leads.length})</option>
+                  {ALL_STAGES.map((s) => (
+                    <option key={s} value={s}>
+                      {s} ({stageCounts[s] || 0})
+                    </option>
+                  ))}
+                </select>
+
+                <div className="flex rounded-xl border border-titanium-border bg-titanium p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("table")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-mono transition-colors ${
+                      viewMode === "table"
+                        ? "bg-titanium-elevated text-stark font-semibold"
+                        : "text-titanium-silver hover:text-stark"
+                    }`}
+                  >
+                    Table
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("kanban")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-mono transition-colors ${
+                      viewMode === "kanban"
+                        ? "bg-titanium-elevated text-stark font-semibold"
+                        : "text-titanium-silver hover:text-stark"
+                    }`}
+                  >
+                    Cards
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Lead Table View */}
+            {viewMode === "table" && (
+              <div className="overflow-hidden rounded-xl border border-titanium-border bg-titanium shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-titanium-border bg-titanium-elevated font-mono text-[11px] uppercase tracking-wider text-titanium-silver">
+                      <tr>
+                        <th className="px-5 py-3.5">Lead / Contact</th>
+                        <th className="px-4 py-3.5">Company & Role</th>
+                        <th className="px-4 py-3.5">Pipeline Stage</th>
+                        <th className="px-4 py-3.5">Deal Value</th>
+                        <th className="px-4 py-3.5">Score</th>
+                        <th className="px-4 py-3.5">Last Touch</th>
+                        <th className="px-5 py-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-titanium-border font-sans">
+                      {filteredLeads.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="px-5 py-12 text-center text-titanium-silver">
+                            No leads match the active search and stage criteria.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredLeads.map((lead) => (
+                          <tr
+                            key={lead.id}
+                            className="transition-colors hover:bg-titanium-elevated/60"
+                          >
+                            {/* Contact */}
+                            <td className="px-5 py-3.5">
+                              <div className="font-semibold text-stark">{lead.name}</div>
+                              <div className="font-mono text-[11px] text-titanium-silver">
+                                {lead.email}
+                              </div>
+                            </td>
+
+                            {/* Company & Role */}
+                            <td className="px-4 py-3.5">
+                              <div className="text-stark font-medium">{lead.company}</div>
+                              <div className="text-[11px] text-titanium-silver truncate max-w-[180px]">
+                                {lead.useCase || "Developer Workstation"}
+                              </div>
+                            </td>
+
+                            {/* Stage Selector */}
+                            <td className="px-4 py-3.5">
+                              <select
+                                value={lead.stage}
+                                onChange={(e) => handleStageChange(lead.id, e.target.value)}
+                                className={`rounded-md border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors focus:outline-none ${getStageBadgeClass(
+                                  lead.stage,
+                                )}`}
+                              >
+                                {ALL_STAGES.map((s) => (
+                                  <option key={s} value={s} className="bg-titanium text-stark">
+                                    {s}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+
+                            {/* Deal Value */}
+                            <td className="px-4 py-3.5 font-mono font-medium text-stark">
+                              ${(lead.dealValue ?? (lead as any).value ?? 0).toLocaleString()}
+                            </td>
+
+                            {/* Score */}
+                            <td className="px-4 py-3.5">
+                              <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                                <span
+                                  className={`h-2 w-2 rounded-full ${
+                                    (lead.score ?? 0) >= 85
+                                      ? "bg-emerald"
+                                      : (lead.score ?? 0) >= 70
+                                        ? "bg-amber-400"
+                                        : "bg-titanium-silver"
+                                  }`}
+                                />
+                                <span>{lead.score}/100</span>
+                              </div>
+                            </td>
+
+                            {/* Last Touch */}
+                            <td className="px-4 py-3.5 font-mono text-[11px] text-titanium-silver whitespace-nowrap">
+                              {lead.lastContacted || lead.createdAt?.slice(0, 10)}
+                            </td>
+
+                            {/* Actions */}
+                            <td className="px-5 py-3.5 text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveLead(lead);
+                                    setIsDetailModalOpen(true);
+                                  }}
+                                  className="rounded-lg border border-titanium-border bg-titanium-elevated px-2.5 py-1 font-mono text-[11px] text-titanium-silver hover:text-stark hover:border-titanium-silver/40"
+                                  title="Inspect lead details"
+                                >
+                                  Details
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteLead(lead.id)}
+                                  className="rounded-lg p-1 text-titanium-silver hover:text-rose-400"
+                                  title="Delete lead"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Lead Kanban / Cards View */}
+            {viewMode === "kanban" && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filteredLeads.map((lead) => (
+                  <div
+                    key={lead.id}
+                    className="flex flex-col justify-between rounded-xl border border-titanium-border bg-titanium p-5 transition-all hover:border-titanium-border/80"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <h3 className="font-semibold text-stark">{lead.name}</h3>
+                          <p className="font-mono text-xs text-titanium-silver">{lead.email}</p>
+                        </div>
+                        <span
+                          className={`rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold ${getStageBadgeClass(
+                            lead.stage,
+                          )}`}
+                        >
+                          {lead.stage}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 flex flex-col gap-2 rounded-lg border border-titanium-border bg-titanium-elevated p-3 text-xs">
+                        <div className="flex justify-between">
+                          <span className="text-titanium-silver">Company:</span>
+                          <span className="font-medium text-stark">{lead.company}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-titanium-silver">Deal Value:</span>
+                          <span className="font-mono font-medium text-stark">
+                            ${(lead.dealValue ?? (lead as any).value ?? 0).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-titanium-silver">Lead Score:</span>
+                          <span className="font-mono font-semibold text-emerald">
+                            {lead.score}/100
+                          </span>
+                        </div>
+                      </div>
+
+                      {lead.notes && (
+                        <p className="mt-3 line-clamp-2 text-xs text-titanium-silver italic">
+                          "{lead.notes}"
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-5 flex items-center justify-between pt-3 border-t border-titanium-border">
+                      <select
+                        value={lead.stage}
+                        onChange={(e) => handleStageChange(lead.id, e.target.value)}
+                        className="rounded-md border border-titanium-border bg-titanium px-2 py-1 font-mono text-[10px] text-stark focus:outline-none"
+                      >
+                        {ALL_STAGES.map((s) => (
+                          <option key={s} value={s}>
+                            Move: {s}
+                          </option>
+                        ))}
+                      </select>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveLead(lead);
+                            setIsDetailModalOpen(true);
+                          }}
+                          className="font-mono text-xs text-titanium-silver hover:text-stark"
+                        >
+                          Inspect
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLead(lead.id)}
+                          className="text-titanium-silver hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         )}
 
@@ -1515,12 +1553,15 @@ function AdminPage() {
                     System Health & Infrastructure Telemetry
                   </h2>
                   <p className="mt-1 text-xs text-titanium-silver">
-                    Live telemetry for database replica sets, Nodemailer SMTP transport, and desktop license gates.
+                    Live telemetry for database replica sets, Nodemailer SMTP transport, and desktop
+                    license gates.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="flex h-2.5 w-2.5 rounded-full bg-emerald animate-pulse" />
-                  <span className="font-mono text-xs font-semibold text-emerald">ONLINE & OPERATIONAL</span>
+                  <span className="font-mono text-xs font-semibold text-emerald">
+                    ONLINE & OPERATIONAL
+                  </span>
                 </div>
               </div>
 
@@ -1550,7 +1591,8 @@ function AdminPage() {
                     <Zap className="h-4 w-4 text-amber-400" />
                   </div>
                   <div className="mt-2 font-mono text-base font-bold text-amber-400">
-                    {userStats.totalTokensBurned.toLocaleString()} <span className="text-xs text-stark font-normal">tokens</span>
+                    {userStats.totalTokensBurned.toLocaleString()}{" "}
+                    <span className="text-xs text-stark font-normal">tokens</span>
                   </div>
                   <div className="mt-1 font-mono text-[11px] text-titanium-silver">
                     {userStats.activeLicenses} active workstations
@@ -1635,7 +1677,9 @@ function AdminPage() {
                   <div className="rounded-lg border border-titanium-border bg-titanium p-3">
                     <div className="text-[10px] uppercase text-titanium-silver">Release</div>
                     <div className="font-bold text-stark mt-0.5">v1.0.0 Production</div>
-                    <div className="text-[10px] text-titanium-silver mt-1">Desktop Suite Active</div>
+                    <div className="text-[10px] text-titanium-silver mt-1">
+                      Desktop Suite Active
+                    </div>
                   </div>
                   <div className="rounded-lg border border-titanium-border bg-titanium p-3">
                     <div className="text-[10px] uppercase text-titanium-silver">Uptime</div>
@@ -1649,7 +1693,6 @@ function AdminPage() {
             </div>
           </div>
         )}
-
       </main>
 
       {/* ------------------------------------------------------------- */}
@@ -1668,7 +1711,7 @@ function AdminPage() {
                 onClick={() => setIsDetailModalOpen(false)}
                 className="text-titanium-silver hover:text-stark"
               >
-                ✕
+                âœ•
               </button>
             </div>
 
@@ -1756,7 +1799,7 @@ function AdminPage() {
                 onClick={() => setIsAddModalOpen(false)}
                 className="text-titanium-silver hover:text-stark"
               >
-                ✕
+                âœ•
               </button>
             </div>
 
@@ -1913,9 +1956,12 @@ function AdminPage() {
           <div className="w-full max-w-lg rounded-2xl border border-titanium-border bg-titanium p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-titanium-border pb-4">
               <div>
-                <h3 className="font-mono text-sm font-bold text-stark">Invite Developer & Issue License</h3>
+                <h3 className="font-mono text-sm font-bold text-stark">
+                  Invite Developer & Issue License
+                </h3>
                 <p className="mt-0.5 text-xs text-titanium-silver">
-                  Provisions a new user account and dispatches an automated verification email with an official desktop license key.
+                  Provisions a new user account and dispatches an automated verification email with
+                  an official desktop license key.
                 </p>
               </div>
               <button
@@ -1923,7 +1969,7 @@ function AdminPage() {
                 onClick={() => setIsInviteModalOpen(false)}
                 className="text-titanium-silver hover:text-stark"
               >
-                ✕
+                âœ•
               </button>
             </div>
 
@@ -1982,7 +2028,9 @@ function AdminPage() {
                   <span>Automated Nodemailer Dispatch</span>
                 </div>
                 <p className="mt-1 text-[11px] text-titanium-silver leading-relaxed">
-                  The recipient will receive an onboarding email containing a 6-digit verification code and their pre-provisioned VESPER desktop software license key (<code className="text-emerald">VESPER-XXXX-XXXX-XXXX</code>).
+                  The recipient will receive an onboarding email containing a 6-digit verification
+                  code and their pre-provisioned VESPER desktop software license key (
+                  <code className="text-emerald">VESPER-XXXX-XXXX-XXXX</code>).
                 </p>
               </div>
 

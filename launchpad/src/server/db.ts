@@ -1,6 +1,16 @@
+import fs from 'fs';
+import path from 'path';
 import { getMongoCollection, pingMongo, getMongoStatus } from "./mongodb";
+import { getPlanConfig } from "./plans";
 
 export type UserTier = "free" | "pro" | "enterprise";
+
+export interface BoundDevice {
+  machineId: string;
+  machineName?: string;
+  activatedAt: string;
+  revoked?: boolean;
+}
 
 export interface User {
   id: string;
@@ -29,11 +39,10 @@ export interface User {
     completionTokens: number;
     periodReset: string;
   };
-  boundDevices?: Array<{
-    machineId: string;
-    machineName?: string;
-    activatedAt: string;
-  }>;
+  boundDevices?: BoundDevice[];
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
+  subscriptionStatus?: string;
   createdAt: string;
   [key: string]: unknown;
 }
@@ -50,6 +59,9 @@ export interface Lead {
   platforms: string[];
   hardware?: string | undefined;
   status: LeadStatus;
+  stage?: string;
+  score?: number;
+  lastContacted?: string;
   dealValue: number; // in USD
   notes: string;
   position: number;
@@ -92,11 +104,56 @@ export interface TelemetryEvent {
 class Database {
   private inMemoryUsers: Map<string, User> = new Map();
   private inMemoryLeads: Map<string, Lead> = new Map();
+  private inMemoryProcessedWebhooks: Set<string> = new Set();
+  private inMemoryUsage: Map<string, any[]> = new Map();
+  private userLocks: Map<string, Promise<any>> = new Map();
   private initialized = false;
   private initializingPromise: Promise<void> | null = null;
 
   constructor() {
     this.seedFallbackData();
+    this.loadFromDisk();
+  }
+
+  public getStorePath(): string {
+    return path.resolve(process.cwd(), '.data/vesper-store.json');
+  }
+
+  public saveToDisk(): void {
+    try {
+      const storePath = this.getStorePath();
+      const dir = path.dirname(storePath);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      const data = {
+        users: Array.from(this.inMemoryUsers.entries()),
+        leads: Array.from(this.inMemoryLeads.entries()),
+        processedWebhooks: Array.from(this.inMemoryProcessedWebhooks.values()),
+        usage: Array.from(this.inMemoryUsage.entries()),
+      };
+      fs.writeFileSync(storePath, JSON.stringify(data, null, 2), 'utf8');
+    } catch {}
+  }
+
+  public simulateRestart(): void {
+    this.inMemoryUsers.clear();
+    this.inMemoryProcessedWebhooks.clear();
+    this.inMemoryLeads.clear();
+    this.inMemoryUsage.clear();
+    this.loadFromDisk();
+  }
+
+  public loadFromDisk(): void {
+    try {
+      const storePath = this.getStorePath();
+      if (fs.existsSync(storePath)) {
+        const raw = fs.readFileSync(storePath, 'utf8');
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.users)) this.inMemoryUsers = new Map(data.users);
+        if (Array.isArray(data.leads)) this.inMemoryLeads = new Map(data.leads);
+        if (Array.isArray(data.processedWebhooks)) this.inMemoryProcessedWebhooks = new Set(data.processedWebhooks);
+        if (Array.isArray(data.usage)) this.inMemoryUsage = new Map(data.usage);
+      }
+    } catch {}
   }
 
   private seedFallbackData() {
@@ -276,6 +333,30 @@ class Database {
     }
 
     return updated;
+  }
+
+
+  public async findUserByStripe(
+    customerId?: string,
+    subscriptionId?: string,
+    email?: string
+  ): Promise<User | undefined> {
+    await this.ensureInitialized();
+    if (email) {
+      const byEmail = await this.findUserByEmail(email.toLowerCase().trim());
+      if (byEmail) return byEmail;
+    }
+
+    const allUsers = await this.getAllUsers();
+    if (customerId || subscriptionId) {
+      const matched = allUsers.find(
+        (u) =>
+          Boolean(customerId && u.stripeCustomerId === customerId) ||
+          Boolean(subscriptionId && u.stripeSubscriptionId === subscriptionId)
+      );
+      if (matched) return matched;
+    }
+    return undefined;
   }
 
   public async recordUserTokens(
@@ -588,6 +669,531 @@ class Database {
   // ---------------------------------------------------------------------------
   // Database Health Status
   // ---------------------------------------------------------------------------
+
+  public async isWebhookProcessed(eventId: string): Promise<boolean> {
+    if (this.inMemoryProcessedWebhooks.has(eventId)) return true;
+    try {
+      const col = await getMongoCollection<any>("processed_webhooks");
+      if (col) {
+        const found = await col.findOne({ eventId });
+        return Boolean(found);
+      }
+    } catch {}
+    return false;
+  }
+
+  public async recordProcessedWebhook(
+    eventId: string,
+    eventType: string,
+    metadata?: Record<string, unknown>
+  ): Promise<boolean> {
+    if (this.inMemoryProcessedWebhooks.has(eventId)) return false;
+    this.inMemoryProcessedWebhooks.add(eventId);
+    this.saveToDisk();
+
+    try {
+      const col = await getMongoCollection<any>("processed_webhooks");
+      if (col) {
+        await col.insertOne({
+          eventId,
+          eventType,
+          metadata: metadata || {},
+          timestamp: new Date().toISOString(),
+        });
+      }
+    } catch {}
+
+    return true;
+  }
+
+  public async getBoundDevices(userId: string): Promise<any[]> {
+    const user = await this.findUserById(userId);
+    if (!user || !user.boundDevices) return [];
+    return user.boundDevices;
+  }
+
+  public async bindDevice(
+    userId: string,
+    machineId: string,
+    machineName?: string
+  ): Promise<{ success: boolean; devices?: any[]; error?: string }> {
+    const user = await this.findUserById(userId);
+    if (!user) {
+      return { success: false, error: "User not found." };
+    }
+
+    const maxDevices = getPlanConfig(user.tier).limits.maxDevices;
+    const devices = Array.isArray(user.boundDevices) ? [...user.boundDevices] : [];
+    const existingIdx = devices.findIndex((d: any) => d.machineId === machineId);
+    const existingDev = existingIdx >= 0 ? devices[existingIdx] : undefined;
+
+    if (existingDev) {
+      existingDev.activatedAt = new Date().toISOString();
+      existingDev.revoked = false;
+      if (machineName) existingDev.machineName = machineName;
+    } else {
+      const activeCount = devices.filter((d: any) => !d.revoked).length;
+      if (activeCount >= maxDevices) {
+        return {
+          success: false,
+          error: "Device limit reached (" + activeCount + "/" + maxDevices + " workstations). Upgrade to Pro or revoke an active machine.",
+        };
+      }
+      devices.push({
+        machineId,
+        machineName: machineName || "Windows Workstation",
+        activatedAt: new Date().toISOString(),
+        revoked: false,
+      });
+    }
+
+    await this.updateUser(userId, { boundDevices: devices });
+    return { success: true, devices };
+  }
+
+  public async revokeDevice(userId: string, machineId: string): Promise<{ success: boolean; error?: string }> {
+    const user = await this.findUserById(userId);
+    if (!user || !user.boundDevices) {
+      return { success: false, error: "Device or user not found." };
+    }
+
+    const devices = user.boundDevices.map((d: any) => {
+      if (d.machineId === machineId) {
+        return { ...d, revoked: true };
+      }
+      return d;
+    });
+
+    await this.updateUser(userId, { boundDevices: devices });
+    return { success: true };
+  }
+
+  public async recordUsage(
+    userId: string,
+    metric: string,
+    amount: number,
+    details?: string
+  ): Promise<boolean> {
+    const user = await this.findUserById(userId);
+    if (!user) return false;
+
+    const entry = {
+      id: "usg-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6),
+      metric,
+      amount,
+      timestamp: new Date().toISOString(),
+      ...(details ? { details } : {}),
+    };
+
+    const userUsage = this.inMemoryUsage.get(userId) || [];
+    userUsage.push(entry);
+    this.inMemoryUsage.set(userId, userUsage);
+
+    if (metric === "tokens" && user.tokenQuota) {
+      await this.recordUserTokens(userId, {
+        promptTokens: Math.round(amount * 0.7),
+        completionTokens: Math.round(amount * 0.3),
+        totalTokens: amount,
+      });
+    }
+
+    return true;
+  }
+
+  public async getUsageSummary(userId: string): Promise<Record<string, unknown>> {
+    const user = await this.findUserById(userId);
+    if (!user) return { error: "User not found" };
+
+    const planLimits = getPlanConfig(user.tier).limits;
+    const tokenQuota = user.tokenQuota || {
+      monthlyAllowance: planLimits.monthlyTokens,
+      usedTokens: 0,
+      promptTokens: 0,
+      completionTokens: 0,
+      periodReset: new Date(Date.now() + 30 * 86400000).toISOString(),
+    };
+
+    const usageQuota = user.usageQuota || {
+      totalSeconds: planLimits.monthlyVoiceMinutes * 60,
+      usedSeconds: 0,
+      periodReset: new Date(Date.now() + 30 * 86400000).toISOString(),
+    };
+
+    const boundDevices = user.boundDevices || [];
+    const activeDevices = boundDevices.filter((d: any) => !d.revoked);
+
+    return {
+      tier: user.tier || "free",
+      licenseKey: user.licenseKey,
+      licenseActive: user.licenseActive ?? false,
+      subscriptionStatus: user.subscriptionStatus || (user.licenseActive ? "active" : "inactive"),
+      devices: {
+        totalBound: boundDevices.length,
+        active: activeDevices.length,
+        maxAllowed: planLimits.maxDevices,
+        list: boundDevices,
+      },
+      tokens: {
+        allowance: tokenQuota.monthlyAllowance,
+        used: tokenQuota.usedTokens,
+        remaining: Math.max(0, tokenQuota.monthlyAllowance - tokenQuota.usedTokens),
+        percentageUsed: Math.min(
+          100,
+          Math.round((tokenQuota.usedTokens / tokenQuota.monthlyAllowance) * 100)
+        ),
+        periodReset: tokenQuota.periodReset,
+      },
+      voiceSeconds: {
+        allowance: usageQuota.totalSeconds,
+        used: usageQuota.usedSeconds,
+        remaining: Math.max(0, usageQuota.totalSeconds - usageQuota.usedSeconds),
+        percentageUsed: Math.min(
+          100,
+          Math.round((usageQuota.usedSeconds / usageQuota.totalSeconds) * 100)
+        ),
+        periodReset: usageQuota.periodReset,
+      },
+    };
+  }
+
+  public async runWithUserLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.userLocks.get(userId) || Promise.resolve();
+    let release: (() => void) | undefined;
+    const next = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    this.userLocks.set(
+      userId,
+      prev.then(
+        () => next,
+        () => next
+      )
+    );
+
+    try {
+      await prev;
+      return await fn();
+    } finally {
+      if (release) release();
+      if (this.userLocks.get(userId) === next) {
+        this.userLocks.delete(userId);
+      }
+    }
+  }
+
+  public async consumeTokenQuotaAtomic(
+    userId: string,
+    tokensToConsume: number,
+    taskType = "cloud_completion"
+  ): Promise<{ success: boolean; remainingTokens: number; error?: string }> {
+    try {
+      const col = await getMongoCollection<User>("users");
+      if (col) {
+        const user = await this.findUserById(userId);
+        if (!user) {
+          return { success: false, remainingTokens: 0, error: "User not found." };
+        }
+
+        const allowance =
+          user.tokenQuota?.monthlyAllowance ?? getPlanConfig(user.tier).limits.monthlyTokens;
+        const currentUsed = user.tokenQuota?.usedTokens ?? 0;
+
+        if (currentUsed + tokensToConsume > allowance) {
+          return {
+            success: false,
+            remainingTokens: Math.max(0, allowance - currentUsed),
+            error: "Monthly token quota exceeded. Please upgrade your plan.",
+          };
+        }
+
+        const promptTokens = Math.round(tokensToConsume * 0.7);
+        const completionTokens = Math.max(0, tokensToConsume - promptTokens);
+
+        const updated = await (col as any).findOneAndUpdate(
+          {
+            id: userId,
+            $expr: {
+              $lte: [
+                { $add: [{ $ifNull: ["$tokenQuota.usedTokens", 0] }, tokensToConsume] },
+                allowance,
+              ],
+            },
+          },
+          {
+            $inc: {
+              "tokenQuota.usedTokens": tokensToConsume,
+              "tokenQuota.promptTokens": promptTokens,
+              "tokenQuota.completionTokens": completionTokens,
+            },
+          },
+          { returnDocument: "after" }
+        );
+
+        if (!updated) {
+          const fresh = await col.findOne({ id: userId });
+          const freshUsed = fresh?.tokenQuota?.usedTokens ?? currentUsed;
+          return {
+            success: false,
+            remainingTokens: Math.max(0, allowance - freshUsed),
+            error: "Monthly token quota exceeded. Please upgrade your plan.",
+          };
+        }
+
+        this.inMemoryUsers.set(userId, updated);
+        this.saveToDisk();
+
+        const entry = {
+          id: "usg-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6),
+          userId,
+          metric: "tokens",
+          amount: tokensToConsume,
+          timestamp: new Date().toISOString(),
+          details: taskType,
+        };
+        try {
+          const usageCol = await getMongoCollection<any>("usage_records");
+          if (usageCol) await usageCol.insertOne(entry);
+        } catch {}
+
+        const finalUsed = updated.tokenQuota?.usedTokens ?? currentUsed + tokensToConsume;
+        return {
+          success: true,
+          remainingTokens: Math.max(0, allowance - finalUsed),
+        };
+      }
+    } catch (err) {
+      console.warn("[MongoDB] Atomic quota deduction fallen back to local lock:", err);
+    }
+
+    return this.runWithUserLock(userId, async () => {
+      const user = await this.findUserById(userId);
+      if (!user) {
+        return { success: false, remainingTokens: 0, error: "User not found." };
+      }
+
+      const allowance =
+        user.tokenQuota?.monthlyAllowance ?? getPlanConfig(user.tier).limits.monthlyTokens;
+      const used = user.tokenQuota?.usedTokens ?? 0;
+      const remaining = Math.max(0, allowance - used);
+
+      if (used + tokensToConsume > allowance) {
+        return {
+          success: false,
+          remainingTokens: remaining,
+          error: "Monthly token quota exceeded. Please upgrade your plan.",
+        };
+      }
+
+      const promptTokens = Math.round(tokensToConsume * 0.7);
+      const completionTokens = Math.max(0, tokensToConsume - promptTokens);
+
+      const currentQuota = user.tokenQuota || {
+        monthlyAllowance: allowance,
+        usedTokens: 0,
+        promptTokens: 0,
+        completionTokens: 0,
+        periodReset: new Date(Date.now() + 30 * 86400000).toISOString(),
+      };
+
+      const updatedQuota = {
+        ...currentQuota,
+        usedTokens: used + tokensToConsume,
+        promptTokens: currentQuota.promptTokens + promptTokens,
+        completionTokens: currentQuota.completionTokens + completionTokens,
+      };
+
+      await this.updateUser(userId, { tokenQuota: updatedQuota });
+
+      const entry = {
+        id: "usg-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6),
+        metric: "tokens",
+        amount: tokensToConsume,
+        timestamp: new Date().toISOString(),
+        details: taskType,
+      };
+      const userUsage = this.inMemoryUsage.get(userId) || [];
+      userUsage.push(entry);
+      this.inMemoryUsage.set(userId, userUsage);
+
+      return {
+        success: true,
+        remainingTokens: Math.max(0, allowance - (used + tokensToConsume)),
+      };
+    });
+  }
+
+  public async consumeVoiceQuotaAtomic(
+    userId: string,
+    secondsToConsume: number,
+    taskType = "speech_to_text"
+  ): Promise<{ success: boolean; remainingSeconds: number; error?: string }> {
+    try {
+      const col = await getMongoCollection<User>("users");
+      if (col) {
+        const user = await this.findUserById(userId);
+        if (!user) {
+          return { success: false, remainingSeconds: 0, error: "User not found." };
+        }
+
+        const allowance =
+          user.usageQuota?.totalSeconds ?? (getPlanConfig(user.tier).limits.monthlyVoiceMinutes * 60);
+        const currentUsed = user.usageQuota?.usedSeconds ?? 0;
+
+        if (currentUsed + secondsToConsume > allowance) {
+          return {
+            success: false,
+            remainingSeconds: Math.max(0, allowance - currentUsed),
+            error: "Monthly cloud voice quota exceeded. Please upgrade your plan.",
+          };
+        }
+
+        const updated = await (col as any).findOneAndUpdate(
+          {
+            id: userId,
+            $expr: {
+              $lte: [
+                { $add: [{ $ifNull: ["$usageQuota.usedSeconds", 0] }, secondsToConsume] },
+                allowance,
+              ],
+            },
+          },
+          {
+            $inc: {
+              "usageQuota.usedSeconds": secondsToConsume,
+            },
+          },
+          { returnDocument: "after" }
+        );
+
+        if (!updated) {
+          const fresh = await col.findOne({ id: userId });
+          const freshUsed = fresh?.usageQuota?.usedSeconds ?? currentUsed;
+          return {
+            success: false,
+            remainingSeconds: Math.max(0, allowance - freshUsed),
+            error: "Monthly cloud voice quota exceeded. Please upgrade your plan.",
+          };
+        }
+
+        this.inMemoryUsers.set(userId, updated);
+        this.saveToDisk();
+
+        const entry = {
+          id: "usg-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6),
+          userId,
+          metric: "seconds",
+          amount: secondsToConsume,
+          timestamp: new Date().toISOString(),
+          details: taskType,
+        };
+        try {
+          const usageCol = await getMongoCollection<any>("usage_records");
+          if (usageCol) await usageCol.insertOne(entry);
+        } catch {}
+
+        const finalUsed = updated.usageQuota?.usedSeconds ?? currentUsed + secondsToConsume;
+        return {
+          success: true,
+          remainingSeconds: Math.max(0, allowance - finalUsed),
+        };
+      }
+    } catch (err) {
+      console.warn("[MongoDB] Atomic voice quota deduction fallen back to local lock:", err);
+    }
+
+    return this.runWithUserLock(userId, async () => {
+      const user = await this.findUserById(userId);
+      if (!user) {
+        return { success: false, remainingSeconds: 0, error: "User not found." };
+      }
+
+      const allowance =
+        user.usageQuota?.totalSeconds ?? (getPlanConfig(user.tier).limits.monthlyVoiceMinutes * 60);
+      const used = user.usageQuota?.usedSeconds ?? 0;
+      const remaining = Math.max(0, allowance - used);
+
+      if (used + secondsToConsume > allowance) {
+        return {
+          success: false,
+          remainingSeconds: remaining,
+          error: "Monthly cloud voice quota exceeded. Please upgrade your plan.",
+        };
+      }
+
+      const currentQuota = user.usageQuota || {
+        totalSeconds: allowance,
+        usedSeconds: 0,
+        periodReset: new Date(Date.now() + 30 * 86400000).toISOString(),
+      };
+
+      const updatedQuota = {
+        ...currentQuota,
+        usedSeconds: used + secondsToConsume,
+      };
+
+      await this.updateUser(userId, { usageQuota: updatedQuota });
+
+      const entry = {
+        id: "usg-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6),
+        metric: "seconds",
+        amount: secondsToConsume,
+        timestamp: new Date().toISOString(),
+        details: taskType,
+      };
+      const userUsage = this.inMemoryUsage.get(userId) || [];
+      userUsage.push(entry);
+      this.inMemoryUsage.set(userId, userUsage);
+
+      return {
+        success: true,
+        remainingSeconds: Math.max(0, allowance - (used + secondsToConsume)),
+      };
+    });
+  }
+
+  public async checkEntitlements(userId: string): Promise<any> {
+    const user = await this.findUserById(userId);
+    if (!user) {
+      return {
+        tier: "free",
+        licenseActive: false,
+        canUseCloudAI: false,
+        remainingTokens: 0,
+        remainingSeconds: 0,
+        maxDevices: 1,
+        subscriptionStatus: "inactive",
+      };
+    }
+
+    const subStatus = user.subscriptionStatus || (user.licenseActive ? "active" : "inactive");
+    const isSubscriptionValid =
+      subStatus === "active" || subStatus === "trialing" || !user.subscriptionStatus;
+
+    const isLicenseActive = Boolean(user.licenseActive) && isSubscriptionValid;
+    const effectiveTier = isLicenseActive ? user.tier || "free" : "free";
+
+    const planLimits = getPlanConfig(effectiveTier).limits;
+    const tokenAllowance = user.tokenQuota?.monthlyAllowance ?? planLimits.monthlyTokens;
+    const usedTokens = user.tokenQuota?.usedTokens ?? 0;
+    const remainingTokens = Math.max(0, tokenAllowance - usedTokens);
+
+    const voiceAllowance = user.usageQuota?.totalSeconds ?? planLimits.monthlyVoiceMinutes * 60;
+    const usedSeconds = user.usageQuota?.usedSeconds ?? 0;
+    const remainingSeconds = Math.max(0, voiceAllowance - usedSeconds);
+
+    return {
+      tier: effectiveTier,
+      licenseActive: isLicenseActive,
+      canUseCloudAI: isLicenseActive && remainingTokens > 0,
+      canUseCloudSpeech: isLicenseActive && remainingSeconds > 0 && planLimits.monthlyVoiceMinutes > 0,
+      remainingTokens,
+      remainingSeconds,
+      maxDevices: planLimits.maxDevices,
+      subscriptionStatus: subStatus,
+    };
+  }
+
   public async getDatabaseStatus() {
     const mongoHealth = await pingMongo();
     const leads = await this.getAllLeads();

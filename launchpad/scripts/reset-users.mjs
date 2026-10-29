@@ -54,7 +54,9 @@ async function run() {
 
     // 1. Clear all existing users
     const deleteResult = await usersCol.deleteMany({});
-    console.log(`[DELETE] Deleted ${deleteResult.deletedCount} existing users from 'users' collection.`);
+    console.log(
+      `[DELETE] Deleted ${deleteResult.deletedCount} existing users from 'users' collection.`,
+    );
 
     // 2. Create the requested Admin User
     const newAdminUser = {
@@ -78,13 +80,17 @@ async function run() {
     };
 
     const insertResult = await usersCol.insertOne(newAdminUser);
-    console.log(`[INSERT] Successfully inserted admin user: ${newAdminUser.email} (ID: ${insertResult.insertedId})`);
+    console.log(
+      `[INSERT] Successfully inserted admin user: ${newAdminUser.email} (ID: ${insertResult.insertedId})`,
+    );
 
     // 3. Verify user list
     const remainingUsers = await usersCol.find({}).toArray();
     console.log("\n================ CURRENT USERS IN DATABASE ================");
     for (const u of remainingUsers) {
-      console.log(`- Email: ${u.email} | Role: ${u.role} | Tier: ${u.tier} | License: ${u.licenseKey}`);
+      console.log(
+        `- Email: ${u.email} | Role: ${u.role} | Tier: ${u.tier} | License: ${u.licenseKey}`,
+      );
     }
     console.log("===========================================================\n");
 

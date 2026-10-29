@@ -258,6 +258,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onSave, 
         </div>
       </div>
 
+      {/* Dictation Style: Literal vs Professional */}
+      <div style={{ marginTop: '10px' }}>
+        <label style={{ fontSize: '10px', color: 'var(--wf-text-muted)', display: 'block', marginBottom: '3px' }}>
+          Dictation Style
+        </label>
+        <select
+          value={settings.dictationStyle || 'professional'}
+          onChange={(e) => onSave({ dictationStyle: e.target.value as 'professional' | 'literal' })}
+          className="wfd-select"
+          style={{ width: '100%' }}
+        >
+          <option value="professional">Professional Rewriting (Elevate grammar, structure & clarity)</option>
+          <option value="literal">Literal Dictation (Preserve exact phrasing, colloquialisms & tone)</option>
+        </select>
+      </div>
+
       {/* Local Context Redaction & Privacy */}
       <div
         style={{

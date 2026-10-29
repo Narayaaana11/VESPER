@@ -197,8 +197,8 @@ export function AuthModal() {
               {loading
                 ? "Processing..."
                 : tab === "signin"
-                ? "Sign In"
-                : "Create Account & Activate License"}
+                  ? "Sign In"
+                  : "Create Account & Activate License"}
             </span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>

@@ -11,6 +11,7 @@ export type ContextEventType =
   | 'ACTION_EXECUTED'
   | 'ACTION_FAILED'
   | 'CONTEXT_UPDATED'
+  | 'SCREEN_ACTIVITY_RECORDED'
 
 export type AppCategory =
   | 'code'
@@ -21,16 +22,18 @@ export type AppCategory =
   | 'general'
 
 export interface ContextSourceInfo {
-  available: boolean
-  confidence: number
-  timestamp: number
-  source: 'native_window' | 'title_parser' | 'clipboard' | 'event' | 'fallback'
+  available?: boolean
+  confidence?: number
+  timestamp?: number
+  capturedAt?: number
+  source?: 'native_window' | 'title_parser' | 'clipboard' | 'event' | 'fallback' | 'ide_extension' | 'chrome'
 }
 
 export interface DeviceContext {
   activeApp: string
   windowTitle: string
   category: AppCategory
+  detectedCategory?: AppCategory
   projectWorkspace?: string
   activeFile?: string
   clipboardContent?: string

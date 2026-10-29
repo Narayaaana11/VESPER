@@ -47,7 +47,8 @@ function GuidancePage() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("verified") === "true") {
       toast.success("Account & License Verified!", {
-        description: "Your VESPER software license is active. You can now use the desktop application.",
+        description:
+          "Your VESPER software license is active. You can now use the desktop application.",
       });
       const licenseParam = params.get("license");
       if (licenseParam) {
@@ -106,8 +107,9 @@ function GuidancePage() {
                 VESPER Guidance & Operational Manual
               </h1>
               <p className="text-base text-titanium-silver max-w-3xl leading-relaxed">
-                The technical manual for configuring VESPER's local-first speech pipeline, low-level Win32
-                event hooks, ambient context MCP protocol, and subscription license verification.
+                The technical manual for configuring VESPER's local-first speech pipeline, low-level
+                Win32 event hooks, ambient context MCP protocol, and subscription license
+                verification.
               </p>
             </div>
 
@@ -152,7 +154,9 @@ function GuidancePage() {
                           : "text-titanium-silver hover:bg-titanium-elevated hover:text-white"
                       }`}
                     >
-                      <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-emerald" : "text-titanium-silver"}`} />
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${isActive ? "text-emerald" : "text-titanium-silver"}`}
+                      />
                       <span>{sec.title}</span>
                     </button>
                   );
@@ -199,25 +203,33 @@ function GuidancePage() {
                   </div>
                   <h2 className="text-2xl font-bold text-white mb-4">Quickstart & Initial Setup</h2>
                   <p className="text-sm text-titanium-silver leading-relaxed mb-6">
-                    VESPER runs as a local-first Windows service with a lightweight system tray companion. It binds
-                    directly to your global keyboard and audio input drivers to enable zero-latency voice dictation
-                    across all active software.
+                    VESPER runs as a local-first Windows service with a lightweight system tray
+                    companion. It binds directly to your global keyboard and audio input drivers to
+                    enable zero-latency voice dictation across all active software.
                   </p>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
                     <div className="rounded-xl border border-titanium-border bg-titanium-elevated p-4">
-                      <div className="font-mono text-xs text-emerald mb-1 font-bold">1. Install</div>
-                      <div className="text-xs text-white font-medium mb-1">Download Native Package</div>
+                      <div className="font-mono text-xs text-emerald mb-1 font-bold">
+                        1. Install
+                      </div>
+                      <div className="text-xs text-white font-medium mb-1">
+                        Download Native Package
+                      </div>
                       <p className="text-[11px] text-titanium-silver">
-                        Grab the Windows 64-bit installer (.exe) or portable build. Run the installer to register low-level hooks.
+                        Grab the Windows 64-bit installer (.exe) or portable build. Run the
+                        installer to register low-level hooks.
                       </p>
                     </div>
 
                     <div className="rounded-xl border border-titanium-border bg-titanium-elevated p-4">
-                      <div className="font-mono text-xs text-emerald mb-1 font-bold">2. Activate</div>
+                      <div className="font-mono text-xs text-emerald mb-1 font-bold">
+                        2. Activate
+                      </div>
                       <div className="text-xs text-white font-medium mb-1">Enter License Key</div>
                       <p className="text-[11px] text-titanium-silver">
-                        Paste your verified VESPER License Key generated upon account registration into the desktop setup prompt.
+                        Paste your verified VESPER License Key generated upon account registration
+                        into the desktop setup prompt.
                       </p>
                     </div>
 
@@ -225,7 +237,8 @@ function GuidancePage() {
                       <div className="font-mono text-xs text-emerald mb-1 font-bold">3. Speak</div>
                       <div className="text-xs text-white font-medium mb-1">Hold F8 to Talk</div>
                       <p className="text-[11px] text-titanium-silver">
-                        Hold F8 anywhere in Windows. Speak naturally. Release F8 to paste polished text instantly at your cursor.
+                        Hold F8 anywhere in Windows. Speak naturally. Release F8 to paste polished
+                        text instantly at your cursor.
                       </p>
                     </div>
                   </div>
@@ -238,15 +251,22 @@ function GuidancePage() {
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald" />
-                      <span>DirectML / AVX2 capable processor for offline ONNX neural fallback</span>
+                      <span>
+                        DirectML / AVX2 capable processor for offline ONNX neural fallback
+                      </span>
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald" />
-                      <span>Active microphone input with standard 16kHz or 48kHz sampling support</span>
+                      <span>
+                        Active microphone input with standard 16kHz or 48kHz sampling support
+                      </span>
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald" />
-                      <span>Administrative privileges required only for first-time low-level hook registration</span>
+                      <span>
+                        Administrative privileges required only for first-time low-level hook
+                        registration
+                      </span>
                     </li>
                   </ul>
                 </div>
@@ -261,46 +281,62 @@ function GuidancePage() {
                     <Cpu className="h-4 w-4" />
                     <span>02 // ARCHITECTURE</span>
                   </div>
-                  <h2 className="text-2xl font-bold text-white mb-4">Hardware & Win32 Hooks Deep-Dive</h2>
+                  <h2 className="text-2xl font-bold text-white mb-4">
+                    Hardware & Win32 Hooks Deep-Dive
+                  </h2>
                   <p className="text-sm text-titanium-silver leading-relaxed mb-6">
-                    Unlike web-based or Electron overlay tools that take window focus, VESPER uses direct Windows OS
-                    subsystems to maintain completely transparent execution.
+                    Unlike web-based or Electron overlay tools that take window focus, VESPER uses
+                    direct Windows OS subsystems to maintain completely transparent execution.
                   </p>
 
                   <div className="space-y-4">
                     <div className="rounded-xl border border-titanium-border bg-titanium-elevated p-4">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="font-mono text-xs text-emerald font-bold">WH_KEYBOARD_LL Interception</span>
-                        <span className="font-mono text-[10px] text-titanium-silver">Sub-0.5ms Polling</span>
+                        <span className="font-mono text-xs text-emerald font-bold">
+                          WH_KEYBOARD_LL Interception
+                        </span>
+                        <span className="font-mono text-[10px] text-titanium-silver">
+                          Sub-0.5ms Polling
+                        </span>
                       </div>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        VESPER registers a low-level keyboard hook callback via the Win32 API. Key presses (such as F8 or
-                        configured modifiers) are intercepted before reaching standard message loops, eliminating any
-                        delay or interference with foreground applications.
+                        VESPER registers a low-level keyboard hook callback via the Win32 API. Key
+                        presses (such as F8 or configured modifiers) are intercepted before reaching
+                        standard message loops, eliminating any delay or interference with
+                        foreground applications.
                       </p>
                     </div>
 
                     <div className="rounded-xl border border-titanium-border bg-titanium-elevated p-4">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="font-mono text-xs text-emerald font-bold">Raw 16kHz Audio Ring Buffer</span>
-                        <span className="font-mono text-[10px] text-titanium-silver">Volatile RAM Storage</span>
+                        <span className="font-mono text-xs text-emerald font-bold">
+                          Raw 16kHz Audio Ring Buffer
+                        </span>
+                        <span className="font-mono text-[10px] text-titanium-silver">
+                          Volatile RAM Storage
+                        </span>
                       </div>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        Microphone capture operates on a dedicated background audio thread. As soon as the trigger key
-                        is depressed, the driver records 16-bit PCM chunks into an in-memory ring buffer. No temporary
-                        audio files are ever written to disk.
+                        Microphone capture operates on a dedicated background audio thread. As soon
+                        as the trigger key is depressed, the driver records 16-bit PCM chunks into
+                        an in-memory ring buffer. No temporary audio files are ever written to disk.
                       </p>
                     </div>
 
                     <div className="rounded-xl border border-titanium-border bg-titanium-elevated p-4">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="font-mono text-xs text-emerald font-bold">Zero-Focus Window Text Injection</span>
-                        <span className="font-mono text-[10px] text-titanium-silver">SendInput API</span>
+                        <span className="font-mono text-xs text-emerald font-bold">
+                          Zero-Focus Window Text Injection
+                        </span>
+                        <span className="font-mono text-[10px] text-titanium-silver">
+                          SendInput API
+                        </span>
                       </div>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        When speech finishes, transcribed text is emitted into the exact focused control using native
-                        keystroke events. You can dictate into VS Code, Cursor Composer, Windows Terminal, Slack, or any
-                        custom desktop application without the focus stealing or window switching of traditional assistants.
+                        When speech finishes, transcribed text is emitted into the exact focused
+                        control using native keystroke events. You can dictate into VS Code, Cursor
+                        Composer, Windows Terminal, Slack, or any custom desktop application without
+                        the focus stealing or window switching of traditional assistants.
                       </p>
                     </div>
                   </div>
@@ -318,20 +354,26 @@ function GuidancePage() {
                   </div>
                   <h2 className="text-2xl font-bold text-white mb-4">The Zero-Backspace Rule</h2>
                   <p className="text-sm text-titanium-silver leading-relaxed mb-6">
-                    Real-time dictation engines typically stream partial tokens into the active cursor, causing rapid
-                    backspacing, cursor jumping, and disruption of code indentations. VESPER eliminates this entirely.
+                    Real-time dictation engines typically stream partial tokens into the active
+                    cursor, causing rapid backspacing, cursor jumping, and disruption of code
+                    indentations. VESPER eliminates this entirely.
                   </p>
 
                   <div className="rounded-xl border border-emerald/30 bg-emerald/5 p-5 mb-6">
-                    <div className="font-mono text-xs text-emerald font-bold mb-2">CORE PRINCIPLE: ATOMIC SYNTHESIS</div>
+                    <div className="font-mono text-xs text-emerald font-bold mb-2">
+                      CORE PRINCIPLE: ATOMIC SYNTHESIS
+                    </div>
                     <p className="text-xs text-titanium-silver leading-relaxed">
-                      VESPER holds transcription until speech finishes. The neural engine cleans hesitation fillers,
-                      formats code symbols and punctuation, and injects the final string as an atomic keystroke sequence.
-                      The cursor moves once, exactly where it belongs. Zero backspaces. Zero cursor jitter.
+                      VESPER holds transcription until speech finishes. The neural engine cleans
+                      hesitation fillers, formats code symbols and punctuation, and injects the
+                      final string as an atomic keystroke sequence. The cursor moves once, exactly
+                      where it belongs. Zero backspaces. Zero cursor jitter.
                     </p>
                   </div>
 
-                  <h3 className="text-base font-bold text-white mb-3">Spoken Formatting Shortcuts</h3>
+                  <h3 className="text-base font-bold text-white mb-3">
+                    Spoken Formatting Shortcuts
+                  </h3>
                   <div className="overflow-x-auto rounded-xl border border-titanium-border">
                     <table className="w-full text-left text-xs font-mono">
                       <thead className="border-b border-titanium-border bg-titanium-elevated text-titanium-silver">
@@ -377,11 +419,13 @@ function GuidancePage() {
                     <Key className="h-4 w-4" />
                     <span>04 // SOFTWARE LICENSING</span>
                   </div>
-                  <h2 className="text-2xl font-bold text-white mb-4">Desktop App Subscription & License Verification</h2>
+                  <h2 className="text-2xl font-bold text-white mb-4">
+                    Desktop App Subscription & License Verification
+                  </h2>
                   <p className="text-sm text-titanium-silver leading-relaxed mb-6">
-                    Similar to professional developer toolchains, VESPER protects its proprietary neural runtime
-                    and ambient memory protocol through authenticated software licenses. Users must verify their account
-                    to unlock desktop client access.
+                    Similar to professional developer toolchains, VESPER protects its proprietary
+                    neural runtime and ambient memory protocol through authenticated software
+                    licenses. Users must verify their account to unlock desktop client access.
                   </p>
 
                   {/* Interactive License Key Checker Widget */}
@@ -391,7 +435,8 @@ function GuidancePage() {
                       <span>Live License Gate Verification</span>
                     </h3>
                     <p className="text-xs text-titanium-silver mb-4">
-                      Test your license key against the live MongoDB verification engine (/api/license/verify).
+                      Test your license key against the live MongoDB verification engine
+                      (/api/license/verify).
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-3">
@@ -421,13 +466,17 @@ function GuidancePage() {
                         }`}
                       >
                         <div className="font-bold mb-1">
-                          {licenseStatus.valid ? "✓ LICENSE VALID & ACTIVE" : "✗ VERIFICATION REJECTED"}
+                          {licenseStatus.valid
+                            ? "✓ LICENSE VALID & ACTIVE"
+                            : "✗ VERIFICATION REJECTED"}
                         </div>
                         {licenseStatus.valid ? (
                           <div>
                             <div>Key: {licenseStatus.licenseKey}</div>
                             <div>Tier: {licenseStatus.tier?.toUpperCase()}</div>
-                            <div>Quota: {licenseStatus.quota?.totalSeconds}s total speech capacity</div>
+                            <div>
+                              Quota: {licenseStatus.quota?.totalSeconds}s total speech capacity
+                            </div>
                             <div>Engine: {licenseStatus.engineConfig?.neuralPipeline}</div>
                           </div>
                         ) : (
@@ -437,10 +486,14 @@ function GuidancePage() {
                     )}
                   </div>
 
-                  <h3 className="text-base font-bold text-white mb-3">Subscription Tier Specifications</h3>
+                  <h3 className="text-base font-bold text-white mb-3">
+                    Subscription Tier Specifications
+                  </h3>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="rounded-xl border border-titanium-border bg-titanium p-4">
-                      <div className="font-mono text-xs text-titanium-silver uppercase mb-1">Free Community</div>
+                      <div className="font-mono text-xs text-titanium-silver uppercase mb-1">
+                        Free Community
+                      </div>
                       <div className="text-xl font-bold text-white mb-2">$0</div>
                       <p className="text-xs text-titanium-silver mb-3">
                         Ideal for evaluating local Hold-to-Talk and offline ONNX models.
@@ -453,7 +506,9 @@ function GuidancePage() {
                     </div>
 
                     <div className="rounded-xl border border-emerald/50 bg-emerald/5 p-4 shadow-[0_0_20px_rgba(16,185,129,0.1)]">
-                      <div className="font-mono text-xs text-emerald uppercase mb-1 font-bold">Pro Developer</div>
+                      <div className="font-mono text-xs text-emerald uppercase mb-1 font-bold">
+                        Pro Developer
+                      </div>
                       <div className="text-xl font-bold text-white mb-2">$12/mo</div>
                       <p className="text-xs text-titanium-silver mb-3">
                         For engineers, founders, and power writers seeking sub-180ms neural latency.
@@ -467,7 +522,9 @@ function GuidancePage() {
                     </div>
 
                     <div className="rounded-xl border border-titanium-border bg-titanium p-4">
-                      <div className="font-mono text-xs text-titanium-silver uppercase mb-1">Enterprise</div>
+                      <div className="font-mono text-xs text-titanium-silver uppercase mb-1">
+                        Enterprise
+                      </div>
                       <div className="text-xl font-bold text-white mb-2">Custom</div>
                       <p className="text-xs text-titanium-silver mb-3">
                         Air-gapped on-premise clusters, HIPAA compliance, and seat governance.
@@ -491,10 +548,13 @@ function GuidancePage() {
                     <Shield className="h-4 w-4" />
                     <span>05 // SECURITY GOVERNANCE</span>
                   </div>
-                  <h2 className="text-2xl font-bold text-white mb-4">Privacy Sandbox & Neural Runtime</h2>
+                  <h2 className="text-2xl font-bold text-white mb-4">
+                    Privacy Sandbox & Neural Runtime
+                  </h2>
                   <p className="text-sm text-titanium-silver leading-relaxed mb-6">
-                    Developer workstations contain critical keys, SSH credentials, and private intellectual property.
-                    VESPER is architected with strict confidentiality boundaries at every tier.
+                    Developer workstations contain critical keys, SSH credentials, and private
+                    intellectual property. VESPER is architected with strict confidentiality
+                    boundaries at every tier.
                   </p>
 
                   <div className="space-y-4">
@@ -503,9 +563,9 @@ function GuidancePage() {
                         1. Local Credential Sanitization
                       </div>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        Before context is passed to the ambient memory MCP or neural speech models, regex filters
-                        automatically detect and redact bearer tokens, API keys, passwords, and sensitive environment
-                        strings locally on your CPU.
+                        Before context is passed to the ambient memory MCP or neural speech models,
+                        regex filters automatically detect and redact bearer tokens, API keys,
+                        passwords, and sensitive environment strings locally on your CPU.
                       </p>
                     </div>
 
@@ -514,9 +574,10 @@ function GuidancePage() {
                         2. 100% Offline Air-Gapped Fallback
                       </div>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        For defense, legal, or medical institutions where outbound internet traffic is forbidden,
-                        VESPER includes a DirectML INT8 ONNX offline speech engine that executes entirely on local GPUs or
-                        NPUs without sending a single packet over the network.
+                        For defense, legal, or medical institutions where outbound internet traffic
+                        is forbidden, VESPER includes a DirectML INT8 ONNX offline speech engine
+                        that executes entirely on local GPUs or NPUs without sending a single packet
+                        over the network.
                       </p>
                     </div>
 
@@ -525,9 +586,10 @@ function GuidancePage() {
                         3. Zero Cloud Audio Retention
                       </div>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        When using high-speed private cloud inference, audio is streamed over encrypted TLS, transcribed
-                        statelessly, and immediately freed from RAM. No audio files or transcripts are ever stored,
-                        cached, or used to train third-party models.
+                        When using high-speed private cloud inference, audio is streamed over
+                        encrypted TLS, transcribed statelessly, and immediately freed from RAM. No
+                        audio files or transcripts are ever stored, cached, or used to train
+                        third-party models.
                       </p>
                     </div>
                   </div>
@@ -543,9 +605,12 @@ function GuidancePage() {
                     <AlertCircle className="h-4 w-4" />
                     <span>06 // DIAGNOSTICS</span>
                   </div>
-                  <h2 className="text-2xl font-bold text-white mb-4">Troubleshooting & Diagnostic FAQ</h2>
+                  <h2 className="text-2xl font-bold text-white mb-4">
+                    Troubleshooting & Diagnostic FAQ
+                  </h2>
                   <p className="text-sm text-titanium-silver leading-relaxed mb-6">
-                    Resolutions for common Windows hardware, permissions, and network setup questions.
+                    Resolutions for common Windows hardware, permissions, and network setup
+                    questions.
                   </p>
 
                   <div className="space-y-4">
@@ -554,21 +619,23 @@ function GuidancePage() {
                         Q: Why does F8 not trigger when running terminal or IDE as Administrator?
                       </h4>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        Windows User Interface Privilege Isolation (UIPI) prevents applications running at standard
-                        integrity from injecting keystrokes into elevated Administrator windows. To resolve this, run
-                        VESPER as Administrator, or launch both processes under the same privilege level.
+                        Windows User Interface Privilege Isolation (UIPI) prevents applications
+                        running at standard integrity from injecting keystrokes into elevated
+                        Administrator windows. To resolve this, run VESPER as Administrator, or
+                        launch both processes under the same privilege level.
                       </p>
                     </div>
 
                     <div className="rounded-xl border border-titanium-border bg-titanium-elevated p-4">
                       <h4 className="text-xs font-bold text-white mb-1">
-                        Q: Windows Defender or Antivirus flags the keyboard hook executable. Is it safe?
+                        Q: Windows Defender or Antivirus flags the keyboard hook executable. Is it
+                        safe?
                       </h4>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        Low-level keyboard hooks (WH_KEYBOARD_LL) are common triggers for heuristic scanner warnings
-                        because malware keyloggers use similar OS hooks. VESPER is code-signed and strictly reads the
-                        trigger key without logging background keystrokes. Add VESPER to your Defender whitelist if
-                        prompted.
+                        Low-level keyboard hooks (WH_KEYBOARD_LL) are common triggers for heuristic
+                        scanner warnings because malware keyloggers use similar OS hooks. VESPER is
+                        code-signed and strictly reads the trigger key without logging background
+                        keystrokes. Add VESPER to your Defender whitelist if prompted.
                       </p>
                     </div>
 
@@ -577,9 +644,10 @@ function GuidancePage() {
                         Q: Microphone audio shows zero volume or transcription times out.
                       </h4>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        Check Windows Settings &gt; Privacy &amp; Security &gt; Microphone. Ensure "Let desktop apps access your
-                        microphone" is toggled ON. In VESPER Settings, ensure your primary recording device is selected
-                        instead of a virtual audio loopback cable.
+                        Check Windows Settings &gt; Privacy &amp; Security &gt; Microphone. Ensure
+                        "Let desktop apps access your microphone" is toggled ON. In VESPER Settings,
+                        ensure your primary recording device is selected instead of a virtual audio
+                        loopback cable.
                       </p>
                     </div>
 
@@ -588,8 +656,9 @@ function GuidancePage() {
                         Q: How do I change the default trigger key from F8?
                       </h4>
                       <p className="text-xs text-titanium-silver leading-relaxed">
-                        Open the VESPER system tray icon &gt; Preferences &gt; Shortcuts. You can assign any single key or
-                        combination (e.g., Caps Lock, Right Alt, Ctrl+Shift+Space, or dedicated mouse thumb buttons).
+                        Open the VESPER system tray icon &gt; Preferences &gt; Shortcuts. You can
+                        assign any single key or combination (e.g., Caps Lock, Right Alt,
+                        Ctrl+Shift+Space, or dedicated mouse thumb buttons).
                       </p>
                     </div>
                   </div>

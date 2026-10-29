@@ -169,6 +169,7 @@ export interface AppSettings {
   whisperModel?: 'whisper-large-v3' | 'whisper-large-v3-turbo'
   whisperLanguage?: string
   dictationMode?: 'direct' | 'smart_assistant'
+  dictationStyle?: 'literal' | 'professional'
   aiPolishing?: boolean
   englishLettersOnly?: boolean
   autoPaste: boolean

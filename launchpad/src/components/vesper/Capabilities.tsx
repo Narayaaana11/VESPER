@@ -206,8 +206,8 @@ export function Capabilities({
                     non-activating obsidian capsule floats at the top without stealing window focus.
                   </p>
                   <p>
-                    Release the key to transcribe via the high-speed neural engine and paste directly at your exact cursor
-                    position across any active Windows application.
+                    Release the key to transcribe via the high-speed neural engine and paste
+                    directly at your exact cursor position across any active Windows application.
                   </p>
                 </div>
               </div>

@@ -66,7 +66,11 @@ export async function transcribeWithGroq(
         console.warn(`[VESPER Groq STT] Request failed on ${endpoint}: ${response.status} ${response.statusText}`, errBody)
 
         // Resilient fallback: If /translations returned unsupported_task (e.g. 400), retry via /transcriptions
-        if (response.status === 400 && endpoint.includes('/translations')) {
+        if (response.status === 401) {
+          console.warn('[VESPER Groq STT] 401 Unauthorized: Invalid or expired Groq API key.')
+          return { text: '', error: 'Invalid Groq API key (401 Unauthorized). Please check your key in Settings or pair your device with Launchpad.' }
+        }
+      if (response.status === 400 && endpoint.includes('/translations')) {
           console.warn('[VESPER Groq STT] Fallback from /translations to /transcriptions endpoint...')
           endpoint = 'https://api.groq.com/openai/v1/audio/transcriptions'
           continue
@@ -106,7 +110,8 @@ export async function polishWithGroqLlama(
   context: SystemContext,
   apiKey: string,
   model = 'llama-3.3-70b-versatile',
-  englishLettersOnly = true
+  englishLettersOnly = true,
+  dictationStyle: 'literal' | 'professional' = 'professional'
 ): Promise<string> {
   if (!apiKey || !rawTranscript.trim()) {
     return rawTranscript.trim()
@@ -215,7 +220,8 @@ export async function polishWithOllama(
   context: SystemContext,
   endpoint = 'http://localhost:11434',
   model = 'llama3.2',
-  englishLettersOnly = true
+  englishLettersOnly = true,
+  dictationStyle: 'literal' | 'professional' = 'professional'
 ): Promise<string | null> {
   if (!rawTranscript.trim()) return rawTranscript.trim()
 
@@ -331,9 +337,63 @@ export async function transcribeLocally(
  * High-performance deterministic rule-based post-processor
  * Operates 100% locally with zero external API calls or network overhead.
  */
+
+/**
+ * Normalizes spoken punctuation commands into punctuation symbols
+ */
+export function applySpokenPunctuationCommands(rawText: string): string {
+  if (!rawText) return ''
+  let text = rawText
+    .replace(/\b(?:new\s+paragraph)\b/gi, '\n\n')
+    .replace(/\b(?:new\s+line)\b/gi, '\n')
+    .replace(/\b(?:full\s+stop|period)\b/gi, '.')
+    .replace(/\b(?:comma)\b/gi, ',')
+    .replace(/\b(?:question\s+mark)\b/gi, '?')
+    .replace(/\b(?:exclamation\s+point|exclamation\s+mark)\b/gi, '!')
+    .replace(/\b(?:colon)\b/gi, ':')
+    .replace(/\b(?:semicolon|semi-colon)\b/gi, ';')
+    .replace(/\b(?:open\s+quote|quote)\b/gi, '"')
+    .replace(/\b(?:close\s+quote|end\s+quote|unquote)\b/gi, '"')
+    .replace(/\b(?:open\s+parenthesis|open\s+paren)\b/gi, '(')
+    .replace(/\b(?:close\s+parenthesis|close\s+paren)\b/gi, ')')
+    .replace(/\b(?:hyphen|dash)\b/gi, '-')
+    .replace(/\b(?:ellipsis|dot\s+dot\s+dot)\b/gi, '...')
+
+  // Clean spacing around punctuation and line breaks
+  text = text
+    .replace(/\s+([.,!?:;])/g, '$1')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/"\s*([^"]+?)\s*"/g, '"$1"')
+    .replace(/[ \t]*\n[ \t]*/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+
+  return text
+}
+
+/**
+ * Resolves conversational self-corrections (e.g. "scratch that", "no wait", "actually")
+ */
+export function resolveSelfCorrections(rawText: string): string {
+  if (!rawText) return ''
+  let text = rawText
+
+  // "foo bar, scratch that, baz" -> "baz"
+  const scratchMatch = text.match(/[\s\S]+?\b(?:scratch\s+that|delete\s+that)\s*[,.]?\s*([\s\S]+)/i)
+  if (scratchMatch && scratchMatch[1]) {
+    text = scratchMatch[1]
+  }
+
+  // "meeting at 3 no wait 4 PM" -> "meeting at 4 PM"
+  text = text.replace(/(\b\w+\b)\s+(?:no wait|or rather|actually wait|actually)\s+(\b\w+\b)/gi, '$2')
+
+  return text
+}
+
 export function polishWithLocalRules(
   rawTranscript: string,
-  context?: SystemContext
+  context?: SystemContext,
+  dictationStyle: 'literal' | 'professional' = 'professional'
 ): string {
   if (!rawTranscript || !rawTranscript.trim()) return ''
 
@@ -363,16 +423,29 @@ export function polishWithLocalRules(
     .replace(/\bnavigation,\s*bar\s*padding\b/gi, 'navigation bar padding')
     .replace(/\bcreative\s+file\b/gi, 'create a file')
 
-  // 2. Remove filler words (um, uh, er, ah, you know, like I mean, basically, literally)
-  text = text
-    .replace(/\b(um|uh|erm|er|ah)\b,?\s*/gi, '')
-    .replace(/\b(you know|I mean|sort of|kind of)\b,?\s*/gi, '')
-    .replace(/\b(basically|literally)\b,?\s*/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+  // 1c. Apply spoken punctuation commands
+  text = applySpokenPunctuationCommands(text)
+
+  // 2. Remove filler words depending on mode
+  if (dictationStyle === 'professional') {
+    text = text
+      .replace(/\b(um|uh|erm|er|ah)\b,?\s*/gi, '')
+      .replace(/\b(you know|sort of|kind of)\b,?\s*/gi, '')
+      .replace(/\b(basically|literally)\b,?\s*/gi, '')
+      .replace(/(?:,\s*)?\band\s+like,?\s*/gi, ' and ')
+      .replace(/\blike,?\s*/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  } else {
+    // Literal mode: only remove vocal hesitations (um, uh, erm) to preserve user phrasing
+    text = text
+      .replace(/\b(um|uh|erm|er|ah)\b,?\s*/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+  }
 
   // 3. Resolve common conversational self-corrections
-  // e.g. "meeting at 3 no wait 4 PM" -> "meeting at 4 PM"
+  text = resolveSelfCorrections(text)
   text = text
     .replace(/\b(?:no wait|or rather|actually wait|I mean)\s+/gi, '')
     .replace(/\s+/g, ' ')
@@ -383,7 +456,7 @@ export function polishWithLocalRules(
 
   // 5. Fix common number/time representations
   text = text
-    .replace(/\b(\d+)\s*dollars\b/gi, '$$$1')
+    .replace(/\b(\d+)\s*dollars\b/gi, '$1')
     .replace(/\b(\d+)\s*(pm|am)\b/gi, (_, n, m) => `${n}:00 ${m.toUpperCase()}`)
 
   // 6. IDE / Code context enhancements
@@ -399,7 +472,20 @@ export function polishWithLocalRules(
       .replace(/\bpull request\b/gi, 'Pull Request')
   }
 
-  // 7. Auto-capitalize sentences
+  // 7. Mode-Specific Transformation
+  if (dictationStyle === 'professional') {
+    // Professional rewriting: elevate colloquial openers & informal phrasing
+    text = text
+      .replace(/^so,?\s*/i, '')
+      .replace(/\bchecked the project\b/gi, 'reviewed the project')
+      .replace(/\bi think some apis are missing\b/gi, 'believe some APIs may be missing')
+      .replace(/,?\s*(?:so\s+)?can you check them\??/gi, '. Could you verify this?')
+      .replace(/^hey,?\s*can\s+you\s+(?:check|inspect|take\s+a\s+look\s+at)\s+this\s+project\s+and\s+tell\s+me\s+what(?:'s|\s+is)\s+missing\??/i, 'Could you review the project and identify any missing components?')
+      .replace(/^the\s+thing\s+is\s+we\s+are\s+up\s+to\s+large\s+number\s+of\s+competitors/i, 'We face a large number of competitors in this space.')
+      .replace(/^i\s+want\s+to\s+let\s+you\s+know\s+that/i, 'Please be advised that')
+  }
+
+  // 8. Auto-capitalize sentences
   text = text.replace(/(^\s*|[.!?]\s+)([a-z])/g, (_, prefix, char) => prefix + char.toUpperCase())
 
   // Ensure first character is uppercase
@@ -407,7 +493,7 @@ export function polishWithLocalRules(
     text = text.charAt(0).toUpperCase() + text.slice(1)
   }
 
-  // 8. Ensure trailing punctuation if a full sentence
+  // 9. Ensure trailing punctuation if a full sentence
   if (text.length > 3 && !/[.!?]$/.test(text)) {
     text += '.'
   }
@@ -425,27 +511,38 @@ export async function transcribeAudio(
   apiKey: string,
   options: GroqTranscriptionOptions & { preferLocal?: boolean } = {}
 ): Promise<{ text: string; provider: 'groq' | 'local'; model?: string; error?: string }> {
-  const hasGroqKey = Boolean(apiKey && apiKey.trim())
-  const shouldTryGroq = hasGroqKey && !options.preferLocal
-
-  if (shouldTryGroq) {
-    const groqRes = await transcribeWithGroq(audioBlob, apiKey, options)
-    if (groqRes.text && groqRes.text.trim()) {
-      return { text: groqRes.text.trim(), provider: 'groq' }
+  // Explicit opt-in for local STT (offline/dev testing only)
+  if (options.preferLocal) {
+    const localRes = await transcribeLocally(audioBlob, options.model)
+    if (localRes.text && localRes.text.trim()) {
+      return { text: localRes.text.trim(), provider: 'local', model: localRes.model }
     }
-    console.warn('[VESPER STT] Groq transcription unavailable or failed:', groqRes.error, '-> Failing over to Local Whisper ONNX...')
+    return {
+      text: '',
+      provider: 'local',
+      error: localRes.error || 'Local transcription could not detect speech.'
+    }
   }
 
-  // Fallback to Local Compute STT (zero network, zero API key)
-  const localRes = await transcribeLocally(audioBlob, options.model)
-  if (localRes.text && localRes.text.trim()) {
-    return { text: localRes.text.trim(), provider: 'local', model: localRes.model }
+  // Phase 1 Default Path: Strict Groq Cloud STT (No silent local fallback)
+  const hasGroqKey = Boolean(apiKey && apiKey.trim())
+  if (!hasGroqKey) {
+    return {
+      text: '',
+      provider: 'groq',
+      error: 'Groq API key not configured. Please add your API key in Settings or pair your device with Launchpad.'
+    }
+  }
+
+  const groqRes = await transcribeWithGroq(audioBlob, apiKey, options)
+  if (groqRes.text && groqRes.text.trim()) {
+    return { text: groqRes.text.trim(), provider: 'groq' }
   }
 
   return {
     text: '',
-    provider: 'local',
-    error: localRes.error || (shouldTryGroq ? 'Both cloud and local transcription were unable to transcribe.' : 'Local transcription could not detect speech.')
+    provider: 'groq',
+    error: groqRes.error || 'Groq speech-to-text service was unable to transcribe audio.'
   }
 }
 

@@ -205,7 +205,7 @@ export class LangGraphAgentOrchestrator {
     const driftCheck = SemanticDriftGuard.evaluate(state.rawTranscript, state.finalText, {
       action: state.modality,
       intent: 'execute',
-      recipient: null
+      recipient: undefined
     })
 
     if (driftCheck.driftDetected && driftCheck.remediation) {

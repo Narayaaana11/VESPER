@@ -3,6 +3,23 @@
  * Translates natural speech requests describing terminal, git, shell, or CLI operations
  * into executable, syntax-perfect command sequences.
  */
+export interface GitProjectState {
+  isGitRepo: boolean
+  workspaceDir: string
+  currentBranch?: string
+  remotes: Array<{ name: string; url: string; type: 'fetch' | 'push' }>
+  hasRemote: boolean
+  hasUncommittedChanges: boolean
+  uncommittedFiles: string[]
+  untrackedFiles: string[]
+  sensitiveFilesDetected: string[]
+  userName?: string
+  userEmail?: string
+  suggestedSequence: string[]
+  explanation: string
+  warnings: string[]
+}
+
 export interface TerminalCommandResult {
   isTerminalCommand: boolean
   command: string
@@ -64,7 +81,7 @@ export class TerminalCommandExtractor {
   /**
    * Synthesizes executable command line string from natural speech
    */
-  public static extractCommand(speech: string): TerminalCommandResult {
+  public static extractCommand(speech: string, projectState?: GitProjectState | null): TerminalCommandResult {
     const text = speech.toLowerCase().trim()
     const operations: string[] = []
 
@@ -124,8 +141,29 @@ export class TerminalCommandExtractor {
         operations.push(`Commit changes with message "${commitMsg}"`)
       }
 
-      if (hasPush) {
-        let targetBranch = 'main'
+      // If full project push workflow is requested ("push this project to my github repository")
+      const isPushProjectRepo = text.includes('push this project') || text.includes('push project') || text.includes('push to my github')
+      if (isPushProjectRepo && projectState) {
+        if (!projectState.isGitRepo) {
+          gitCmds.length = 0
+          operations.length = 0
+          gitCmds.push('git init', 'git add -A', 'git commit -m "initial commit"', 'git branch -M main', 'git remote add origin <REMOTE_URL>', 'git push -u origin main')
+          operations.push('Initialize repository', 'Stage files', 'Initial commit', 'Rename branch to main', 'Add remote origin', 'Push to GitHub')
+        } else if (!projectState.hasRemote) {
+          const branch = projectState.currentBranch || 'main'
+          gitCmds.length = 0
+          operations.length = 0
+          gitCmds.push('git add -A', 'git commit -m "update: sync changes"', 'git remote add origin <REMOTE_URL>', `git push -u origin ${branch}`)
+          operations.push('Stage files', 'Commit changes', 'Add remote origin', `Push to origin/${branch}`)
+        } else {
+          const branch = projectState.currentBranch || 'main'
+          gitCmds.length = 0
+          operations.length = 0
+          gitCmds.push('git add -A', 'git commit -m "update: sync changes"', `git push origin ${branch}`)
+          operations.push('Stage files', 'Commit changes', `Push to origin/${branch}`)
+        }
+      } else if (hasPush) {
+        let targetBranch = projectState?.currentBranch || 'main'
         if (text.includes('master')) targetBranch = 'master'
         else if (text.includes('origin')) {
           const bMatch = text.match(/origin\s+([a-zA-Z0-9_\-\/]+)/i)
@@ -136,10 +174,14 @@ export class TerminalCommandExtractor {
       }
 
       if (gitCmds.length > 0) {
+        let explanation = `Git sequence: ${operations.join(' -> ')}`
+        if (projectState?.sensitiveFilesDetected && projectState.sensitiveFilesDetected.length > 0) {
+          explanation += ` [SECURITY WARNING: Sensitive files detected: ${projectState.sensitiveFilesDetected.join(', ')}. Add to .gitignore before pushing!]`
+        }
         return {
           isTerminalCommand: true,
           command: gitCmds.join(' && '),
-          explanation: `Git sequence: ${operations.join(' -> ')}`,
+          explanation,
           operations
         }
       }

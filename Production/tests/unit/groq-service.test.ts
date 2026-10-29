@@ -118,25 +118,7 @@ describe('Groq Service - Whisper STT & Llama Polishing Pipeline', () => {
       expect(polished).toContain('Pull Request')
     })
 
-    it('transcribeAudio automatically falls back to local Whisper when Groq fails', async () => {
-      // Mock window.electronAPI.transcribeLocal
-      const originalWindow = (globalThis as any).window
-      ;(globalThis as any).window = {
-        electronAPI: {
-          transcribeLocal: vi.fn().mockResolvedValue({ text: 'Local Whisper transcript text' })
-        },
-        AudioContext: class {
-          decodeAudioData() {
-            return Promise.resolve({
-              getChannelData: () => new Float32Array(16000)
-            })
-          }
-          close() {
-            return Promise.resolve()
-          }
-        }
-      }
-
+    it('transcribeAudio returns clear error feedback instead of silent local fallback when Groq fails in normal path', async () => {
       // Mock Groq fetch failure
       globalThis.fetch = vi.fn().mockRejectedValue(new Error('Network offline'))
 
@@ -145,10 +127,20 @@ describe('Groq Service - Whisper STT & Llama Polishing Pipeline', () => {
         preferLocal: false
       })
 
-      expect(result.provider).toBe('local')
-      expect(result.text).toBe('Local Whisper transcript text')
+      expect(result.provider).toBe('groq')
+      expect(result.text).toBe('')
+      expect(result.error).toMatch(/Network offline|Groq speech-to-text/i)
+    })
 
-      ;(globalThis as any).window = originalWindow
+    it('transcribeAudio returns honest error when Groq API key is not configured in normal path', async () => {
+      const fakeBlob = new Blob(['audio data'], { type: 'audio/webm' })
+      const result = await transcribeAudio(fakeBlob, '', {
+        preferLocal: false
+      })
+
+      expect(result.provider).toBe('groq')
+      expect(result.text).toBe('')
+      expect(result.error).toContain('Groq API key not configured')
     })
 
     it('transcribeAudio uses local Whisper directly when preferLocal is true', async () => {

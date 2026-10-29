@@ -68,6 +68,11 @@ export interface IElectronAPI {
   focusWindow?: () => void
   writeClipboard?: (text: string) => Promise<boolean>
   openExternalUrl?: (url: string) => Promise<any>
+  inspectGitProject?: (targetDir?: string) => Promise<any>
+  switchWindow?: (targetName: string) => Promise<{ success: boolean; message: string }>
+  getWindowControls?: (limit?: number) => Promise<any[]>
+  findUIElement?: (query: string) => Promise<any>
+  invokeUIElement?: (query: string) => Promise<{ success: boolean; message: string }>
 }
 
 const electronAPI: IElectronAPI = {
@@ -169,7 +174,12 @@ const electronAPI: IElectronAPI = {
   getHardwareInfo: () => ipcRenderer.invoke('vesper:get-hardware-info'),
   focusWindow: () => ipcRenderer.send('vesper:focus-window'),
   writeClipboard: (text: string) => ipcRenderer.invoke('vesper:write-clipboard', text),
-  openExternalUrl: (url: string) => ipcRenderer.invoke('vesper:open-external-url', url)
+  openExternalUrl: (url: string) => ipcRenderer.invoke('vesper:open-external-url', url),
+  inspectGitProject: (targetDir?: string) => ipcRenderer.invoke('vesper:inspect-git-project', targetDir),
+  switchWindow: (targetName: string) => ipcRenderer.invoke('vesper:switch-window', targetName),
+  getWindowControls: (limit?: number) => ipcRenderer.invoke('vesper:get-window-controls', limit),
+  findUIElement: (query: string) => ipcRenderer.invoke('vesper:find-ui-element', query),
+  invokeUIElement: (query: string) => ipcRenderer.invoke('vesper:invoke-ui-element', query)
 }
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI)
