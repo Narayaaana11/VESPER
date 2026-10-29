@@ -73,6 +73,27 @@ export async function handleApiRequest(request: Request): Promise<Response | nul
       });
     }
 
+    // GET /api/app/version or /api/updates
+    if ((pathname === "/api/app/version" || pathname === "/api/updates") && method === "GET") {
+      const config = await db.getAppVersionConfig();
+      return json(config);
+    }
+
+    // POST /api/admin/version
+    if (pathname === "/api/admin/version" && method === "POST") {
+      const body = await parseBody<{
+        latestVersion?: string;
+        minRequiredVersion?: string;
+        mandatory?: boolean;
+        downloadUrl?: string;
+        directExeUrl?: string;
+        webPortalUrl?: string;
+        releaseNotes?: string;
+      }>();
+      const updated = await db.setAppVersionConfig(body);
+      return json({ success: true, config: updated });
+    }
+
     // Helper to safely parse JSON body
     const parseBody = async <T = Record<string, unknown>>(): Promise<T> => {
       try {
@@ -636,12 +657,13 @@ export async function handleApiRequest(request: Request): Promise<Response | nul
         });
       }
 
-      return json({
-        available: false,
-        message: "Installer binaries are compiling or ready via Production bundle.",
-        downloadUrl: "/downloads/VESPER-Setup-1.0.0.exe",
-        checksumSha256: "9c2639de9aa7012d3855a2335993c17322258e2bbbc800bbacad16e053f91d7f",
-        version: "1.0.0",
+      // When running in serverless (e.g. Vercel) where 144MB binary is hosted on GitHub Releases
+      return new Response(null, {
+        status: 302,
+        headers: {
+          "Location": "https://github.com/Narayaaana11/vesper-release/releases/download/v1.0.0/VESPER-Setup-1.0.0.exe",
+          "Access-Control-Allow-Origin": "*",
+        },
       });
     }
 

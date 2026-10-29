@@ -22,8 +22,9 @@ import { HoldToTalkManager } from './hold-to-talk'
 
 import { ContextManager } from './context/context-manager'
 import { VesperMcpServer } from './mcp/vesper-mcp-server'
+import { UpdateManager, registerUpdateUiCallbacks } from './update-manager'
 
-function getAppIcon(): Electron.NativeImage | undefined {
+export function getAppIcon(): Electron.NativeImage | undefined {
   try {
     const resPath = typeof process !== 'undefined' && process.resourcesPath ? process.resourcesPath : ''
     const iconCandidates = [
@@ -42,9 +43,13 @@ function getAppIcon(): Electron.NativeImage | undefined {
 }
 
 // Enforce single-instance lock so clicking app in Windows search / desktop focuses existing dashboard
-const gotTheLock = app.requestSingleInstanceLock()
-if (!gotTheLock) {
+const gotTheLock = typeof app?.requestSingleInstanceLock === 'function' ? app.requestSingleInstanceLock() : true
+if (!gotTheLock && typeof app?.quit === 'function') {
   app.quit()
+} else if (typeof app?.on === 'function') {
+  app.on('second-instance', () => {
+    showDashboard()
+  })
 }
 
 let dashboardWindow: BrowserWindow | null = null
@@ -64,6 +69,8 @@ export function getDashboardWindow(): BrowserWindow | null {
 export function getCapsuleWindow(): BrowserWindow | null {
   return capsuleWindow
 }
+
+registerUpdateUiCallbacks(() => showDashboard(), () => getAppIcon())
 
 export function showDashboard(): void {
   if (!dashboardWindow || dashboardWindow.isDestroyed()) {
@@ -139,10 +146,17 @@ function createDashboardWindow(): void {
 
   AppLogger.attachWindow(dashboardWindow, 'Dashboard')
 
+  const fallbackFile = join(__dirname, '../renderer/index.html')
   if (process.env['ELECTRON_RENDERER_URL']) {
-    dashboardWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#dashboard`)
+    dashboardWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#dashboard`).catch((err) => {
+      console.warn(`[VESPER] Dev server URL failed (${process.env['ELECTRON_RENDERER_URL']}):`, err?.message || err)
+      if (existsSync(fallbackFile)) {
+        console.log('[VESPER] Falling back to prebuilt renderer index.html')
+        dashboardWindow?.loadFile(fallbackFile, { hash: 'dashboard' })
+      }
+    })
   } else {
-    dashboardWindow.loadFile(join(__dirname, '../renderer/index.html'), { hash: 'dashboard' })
+    dashboardWindow.loadFile(fallbackFile, { hash: 'dashboard' })
   }
 }
 
@@ -200,10 +214,16 @@ function createCapsuleWindow(): void {
     return { action: 'deny' }
   })
 
+  const fallbackCapsuleFile = join(__dirname, '../renderer/index.html')
   if (process.env['ELECTRON_RENDERER_URL']) {
-    capsuleWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#capsule`)
+    capsuleWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}#capsule`).catch((err) => {
+      console.warn(`[VESPER] Dev server URL failed (${process.env['ELECTRON_RENDERER_URL']}):`, err?.message || err)
+      if (existsSync(fallbackCapsuleFile)) {
+        capsuleWindow?.loadFile(fallbackCapsuleFile, { hash: 'capsule' })
+      }
+    })
   } else {
-    capsuleWindow.loadFile(join(__dirname, '../renderer/index.html'), { hash: 'capsule' })
+    capsuleWindow.loadFile(fallbackCapsuleFile, { hash: 'capsule' })
   }
 }
 
@@ -331,6 +351,18 @@ app.whenReady().then(() => {
     holdToTalkManager?.setTargetKey(key)
   })
 
+  // Mandatory App Update Enforcer IPC bridges
+  ipcMain.handle('vesper:get-update-status', () => {
+    return UpdateManager.getInstance().getState()
+  })
+
+  ipcMain.handle('vesper:check-for-updates', async () => {
+    return await UpdateManager.getInstance().checkForUpdates()
+  })
+
+  // Start background update monitor
+  UpdateManager.getInstance().startPeriodicCheck()
+
   // Second instance handler (when user searches VESPER in Windows and clicks it)
   app.on('second-instance', () => {
     showDashboard()
@@ -349,6 +381,7 @@ app.whenReady().then(() => {
 app.on('will-quit', () => {
   unregisterAllShortcuts()
   holdToTalkManager?.destroy()
+  UpdateManager.getInstance().destroy()
   ContextManager.getInstance().destroy()
   VesperMcpServer.getInstance().stop()
   if (tray && !tray.isDestroyed()) {

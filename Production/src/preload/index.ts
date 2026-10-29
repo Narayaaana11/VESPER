@@ -73,6 +73,9 @@ export interface IElectronAPI {
   getWindowControls?: (limit?: number) => Promise<any[]>
   findUIElement?: (query: string) => Promise<any>
   invokeUIElement?: (query: string) => Promise<{ success: boolean; message: string }>
+  getUpdateStatus?: () => Promise<any>
+  checkForUpdates?: () => Promise<any>
+  onUpdateRequired?: (callback: (data: any) => void) => () => void
 }
 
 const electronAPI: IElectronAPI = {
@@ -179,7 +182,16 @@ const electronAPI: IElectronAPI = {
   switchWindow: (targetName: string) => ipcRenderer.invoke('vesper:switch-window', targetName),
   getWindowControls: (limit?: number) => ipcRenderer.invoke('vesper:get-window-controls', limit),
   findUIElement: (query: string) => ipcRenderer.invoke('vesper:find-ui-element', query),
-  invokeUIElement: (query: string) => ipcRenderer.invoke('vesper:invoke-ui-element', query)
+  invokeUIElement: (query: string) => ipcRenderer.invoke('vesper:invoke-ui-element', query),
+  getUpdateStatus: () => ipcRenderer.invoke('vesper:get-update-status'),
+  checkForUpdates: () => ipcRenderer.invoke('vesper:check-for-updates'),
+  onUpdateRequired: (callback: (data: any) => void) => {
+    const handler = (_: any, data: any) => callback(data)
+    ipcRenderer.on('vesper:update-required', handler)
+    return () => {
+      ipcRenderer.removeListener('vesper:update-required', handler)
+    }
+  }
 }
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI)
