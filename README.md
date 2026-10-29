@@ -3,6 +3,8 @@
 > **Local-First Context-Aware AI Voice-to-Action & Ambient Desktop Platform**  
 > *Say what you mean. Get it done.*
 
+> 💡 **Sharing this project or onboarding a new machine?** See [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md) for complete architecture, setup instructions, environment variables, and troubleshooting.
+
 ---
 
 ## 📂 Repository Organization
